@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dance</string>
+    <string name="wordmark">Dance</string>
+
+    <!-- Acciones comunes -->
+    <string name="action_settings">Ajustes</string>
+    <string name="action_back">Volver</string>
+    <string name="action_retry">Reintentar</string>
+    <string name="action_practice">Practicar</string>
+
+    <!-- Lista de lecciones -->
+    <string name="lessons_kicker">Salsa · Pasos individuales</string>
+    <string name="lessons_title">Pasos básicos</string>
+    <string name="lessons_intro">Practica frente a la cámara como si fuera el espejo de la academia.</string>
+    <string name="lessons_start_first">Empezar por el primer paso</string>
+    <string name="lessons_loading">Cargando lecciones…</string>
+    <string name="lessons_empty">Todavía no hay lecciones. Agrega una carpeta en assets/lessons.</string>
+    <string name="lessons_error">No se pudieron cargar las lecciones.</string>
+    <string name="lessons_open">Abrir la lección %1$s</string>
+    <plurals name="lessons_problems">
+        <item quantity="one">No se pudo cargar %1$d lección: %2$s</item>
+        <item quantity="other">No se pudieron cargar %1$d lecciones: %2$s</item>
+    </plurals>
+
+    <!-- Metadatos de una lección -->
+    <plurals name="lesson_counts">
+        <item quantity="one">%d tiempo</item>
+        <item quantity="other">%d tiempos</item>
+    </plurals>
+    <string name="lesson_bpm">%d bpm</string>
+    <string name="level_beginner">Principiante</string>
+    <string name="level_intermediate">Intermedio</string>
+    <string name="level_advanced">Avanzado</string>
+
+    <!-- Detalle de lección -->
+    <string name="detail_back">Lecciones</string>
+    <string name="detail_kicker">Lección %1$s · %2$s</string>
+    <string name="detail_stat_counts">Tiempos</string>
+    <string name="detail_stat_tempo">bpm</string>
+    <string name="detail_stat_duration">Por vuelta</string>
+    <string name="detail_duration_value">%.1f s</string>
+    <string name="detail_count_title">La cuenta</string>
+    <string name="detail_count_body">Pisas en los tiempos marcados en color; en los demás haces una pausa.</string>
+    <string name="detail_preview_label">Así se mueve el instructor</string>
+    <string name="detail_preview_synthetic">Datos de ejemplo generados por computadora</string>
+    <string name="detail_before_title">Antes de empezar</string>
+    <string name="tip_distance">Aléjate de 2 a 3 metros del teléfono.</string>
+    <string name="tip_full_body">Que se vea tu cuerpo completo, de la cabeza a los pies.</string>
+    <string name="tip_phone_height">Apoya el teléfono a la altura de la cintura, en vertical u horizontal.</string>
+    <string name="tip_cast">Para verte en grande, transmite la pantalla al televisor.</string>
+    <string name="detail_error">No se pudo abrir la lección.</string>
+    <string name="count_bar_description">Cuenta de %1$d tiempos. Pasos en %2$s.</string>
+    <string name="count_current_description">Tiempo %d</string>
+
+    <!-- Práctica (se completa en la Fase 2) -->
+    <string name="practice_title">Modo espejo</string>
+    <string name="practice_placeholder">Aquí te verás como en el espejo de la academia, con la silueta del instructor encima. Esta pantalla se completa en la siguiente fase.</string>
+
+    <!-- Ajustes -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_theme">Tema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_light_description">Colores cálidos sobre fondo claro. Es el tema principal.</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="theme_dark_description">Para salas con poca luz o pantallas grandes.</string>
+    <string name="settings_about">Acerca de</string>
+    <string name="settings_version">Versión %s</string>
+    <string name="settings_fonts">Tipografías Bricolage Grotesque e Instrument Sans, con licencia SIL Open Font License 1.1.</string>
+</resources>

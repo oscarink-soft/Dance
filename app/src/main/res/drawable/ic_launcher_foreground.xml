@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Anillo de la "d" -->
+    <path
+        android:pathData="M47,62m-13,0a13,13 0,1 1,26 0a13,13 0,1 1,-26 0"
+        android:strokeWidth="9"
+        android:strokeColor="@color/launcher_ink" />
+    <!-- Asta de la "d" -->
+    <path
+        android:pathData="M64.5,33V75"
+        android:strokeWidth="9"
+        android:strokeColor="@color/launcher_ink"
+        android:strokeLineCap="round" />
+    <!-- Punto -->
+    <path
+        android:pathData="M77,71m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0"
+        android:fillColor="@color/launcher_cream" />
+</vector>
