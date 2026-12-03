@@ -5,7 +5,6 @@ import com.disisot.app.testing.lessonJson
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,9 +47,8 @@ class AssetLessonRepositoryTest {
     @Test
     fun `un id desconocido lanza LessonNotFoundException`() = runTest {
         val repo = repository("lessons/a/lesson.json" to lessonJson(id = "a"))
-        assertThrows(LessonNotFoundException::class.java) {
-            kotlinx.coroutines.runBlocking { repo.lesson("no-existe") }
-        }
+        val error = runCatching { repo.lesson("no-existe") }.exceptionOrNull()
+        assertTrue(error is LessonNotFoundException)
     }
 
     @Test
