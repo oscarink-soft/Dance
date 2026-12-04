@@ -43,8 +43,8 @@ class RateMeterTest {
 
     @Test
     fun `linea de log en formato estable`() {
-        val line = PerformanceStats(29.94f, 24.1f, 31.6f, PoseModel.FULL, InferenceDelegate.GPU, false).toLogLine()
-        assertEquals("camara=29.9 fps  pose=24.1 fps  inferencia=32 ms  modelo=full  GPU", line)
+        val line = PerformanceStats(30f, 29.94f, 6.4f, 640, 360, 24.1f, 31.6f, PoseModel.FULL, InferenceDelegate.GPU, false).toLogLine()
+        assertEquals("sensor=30.0 fps  analisis=29.9 fps  prep=6 ms  img=640x360  pose=24.1 fps  inferencia=32 ms  modelo=full  GPU", line)
     }
 
     @Test

@@ -36,11 +36,15 @@ class PracticeViewModelTest {
         var current: PoseDetector.Listener? = null
             private set
         val started = mutableListOf<PoseModel>()
+        val delegates = mutableListOf<InferenceDelegate?>()
         var framesDetected = 0
         var closed = false
 
         override fun setListener(listener: PoseDetector.Listener?) { current = listener }
-        override fun start(model: PoseModel) { started += model }
+        override fun start(model: PoseModel, delegate: InferenceDelegate?) {
+            started += model
+            delegates += delegate
+        }
         override fun detect(frame: Bitmap, timestampMs: Long) { framesDetected++ }
         override fun close() { closed = true }
 
@@ -78,7 +82,12 @@ class PracticeViewModelTest {
         var nextPose = now
         var nextTick = now + 500
         while (now < end) {
-            if (now >= nextFrame) { onFrame(frame, now); nextFrame += 1000L / cameraFps }
+            if (now >= nextFrame) {
+                onSensorFrame()
+                onFrame(frame, now)
+                onFrameAnalyzed(durationMs = 7, width = 640, height = 360)
+                nextFrame += 1000L / cameraFps
+            }
             if (now >= nextPose) { detector.emit(result()); nextPose += 1000L / poseFps }
             if (now >= nextTick) { tick(); nextTick += 500 }
             now++
@@ -133,7 +142,11 @@ class PracticeViewModelTest {
         detector.ready(PoseModel.FULL)
         vm.run(durationMs = 3_000, cameraFps = 30, poseFps = 20) { pose(inferenceMs = 25) }
         val stats = vm.state.value.stats
+        assertEquals(30f, stats.sensorFps, 1.5f)
         assertEquals(30f, stats.cameraFps, 1.5f)
+        assertEquals(7f, stats.prepMs, 0.01f)
+        assertEquals(640, stats.imageWidth)
+        assertEquals(360, stats.imageHeight)
         assertEquals(20f, stats.poseFps, 1.5f)
         assertEquals(25f, stats.inferenceMs, 0.01f)
         assertEquals(PoseModel.FULL, stats.model)
@@ -180,6 +193,32 @@ class PracticeViewModelTest {
     }
 
     @Test
+    fun `elegir cpu reinicia el modelo actual con ese acelerador`() {
+        val vm = newViewModel()
+        detector.ready(PoseModel.FULL, InferenceDelegate.GPU)
+        vm.selectDelegate(InferenceDelegate.CPU)
+        assertEquals(listOf(PoseModel.FULL, PoseModel.FULL), detector.started)
+        assertEquals(listOf(null, InferenceDelegate.CPU), detector.delegates)
+        assertEquals(DetectorStatus.LOADING, vm.state.value.detector)
+
+        // Elegir el que ya está en uso no reinicia nada.
+        detector.ready(PoseModel.FULL, InferenceDelegate.CPU)
+        vm.selectDelegate(InferenceDelegate.CPU)
+        assertEquals(2, detector.started.size)
+    }
+
+    @Test
+    fun `el cambio automatico a lite conserva el acelerador elegido`() {
+        val vm = newViewModel()
+        detector.ready(PoseModel.FULL, InferenceDelegate.GPU)
+        vm.selectDelegate(InferenceDelegate.CPU)
+        detector.ready(PoseModel.FULL, InferenceDelegate.CPU)
+        vm.run(durationMs = 6_000, cameraFps = 30, poseFps = 10)
+        assertEquals(PoseModel.LITE, detector.started.last())
+        assertEquals(InferenceDelegate.CPU, detector.delegates.last())
+    }
+
+    @Test
     fun `escribe el rendimiento en logcat cada dos segundos`() {
         val vm = newViewModel()
         vm.run(durationMs = 1_000, cameraFps = 30, poseFps = 30)
@@ -187,7 +226,7 @@ class PracticeViewModelTest {
         detector.ready(PoseModel.FULL)
         vm.run(durationMs = 4_600, cameraFps = 30, poseFps = 30)
         assertEquals(3, logs.size)
-        assertTrue(logs.first(), logs.first().startsWith("camara="))
+        assertTrue(logs.first(), logs.first().startsWith("sensor="))
     }
 
     @Test

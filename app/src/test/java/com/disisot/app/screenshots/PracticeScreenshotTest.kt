@@ -75,7 +75,7 @@ class PracticeScreenshotTest {
     }
 
     private val title = lesson.summary.title
-    private val sampleStats = PerformanceStats(29.8f, 27.4f, 24f, PoseModel.FULL, InferenceDelegate.GPU, autoFallback = false)
+    private val sampleStats = PerformanceStats(30f, 29.8f, 6f, 360, 640, 27.4f, 24f, PoseModel.FULL, InferenceDelegate.GPU, autoFallback = false)
 
     private fun state(framing: FramingStatus, hud: Boolean = false, stats: PerformanceStats = sampleStats) = PracticeUiState(
         lessonTitle = title,
@@ -99,6 +99,7 @@ class PracticeScreenshotTest {
         onBack = {},
         onToggleHud = {},
         onSelectModel = {},
+        onSelectDelegate = {},
         onViewportChanged = { _, _ -> },
         camera = { SimulatedCamera(pose, imageWidth, imageHeight) },
     )
@@ -139,7 +140,7 @@ class PracticeScreenshotTest {
     fun espejo_tv_cambio_a_lite() {
         val pose = landscapePose()
         assertEquals(FramingStatus.OK, FramingCheck().evaluate(pose.landmarks))
-        val stats = PerformanceStats(30.0f, 24.6f, 31f, PoseModel.LITE, InferenceDelegate.CPU, autoFallback = true)
+        val stats = PerformanceStats(30f, 30f, 5f, 640, 360, 24.6f, 31f, PoseModel.LITE, InferenceDelegate.CPU, autoFallback = true)
         capture("05-espejo-tv-lite") { Mirror(state(FramingStatus.OK, hud = true, stats = stats), pose, 640, 360) }
     }
 

@@ -60,8 +60,17 @@ class RollingAverage(private val size: Int = 30) {
 
 /** Métricas que se muestran en el panel de rendimiento y se escriben en Logcat. */
 data class PerformanceStats(
+    /** Cuadros que entrega el sensor de la cámara (baja con poca luz). */
+    val sensorFps: Float,
+    /** Cuadros que llegan al análisis (menos que el sensor si preparar cada uno es lento). */
     val cameraFps: Float,
+    /** Milisegundos para convertir un cuadro y enviarlo al detector. */
+    val prepMs: Float,
+    val imageWidth: Int,
+    val imageHeight: Int,
+    /** Poses por segundo que devuelve MediaPipe. */
     val poseFps: Float,
+    /** Milisegundos desde que se toma el cuadro hasta que llega su pose. */
     val inferenceMs: Float,
     val model: PoseModel,
     val delegate: InferenceDelegate?,
@@ -69,14 +78,14 @@ data class PerformanceStats(
 ) {
     /** Línea para Logcat (etiqueta DanceFps). */
     fun toLogLine(): String =
-        "camara=%.1f fps  pose=%.1f fps  inferencia=%.0f ms  modelo=%s  %s%s".format(
+        "sensor=%.1f fps  analisis=%.1f fps  prep=%.0f ms  img=%dx%d  pose=%.1f fps  inferencia=%.0f ms  modelo=%s  %s%s".format(
             java.util.Locale.ROOT,
-            cameraFps, poseFps, inferenceMs, model.label, delegate?.name ?: "-",
+            sensorFps, cameraFps, prepMs, imageWidth, imageHeight, poseFps, inferenceMs, model.label, delegate?.name ?: "-",
             if (autoFallback) "  (cambio automatico a lite)" else "",
         )
 
     companion object {
-        val EMPTY = PerformanceStats(0f, 0f, 0f, PoseModel.FULL, null, autoFallback = false)
+        val EMPTY = PerformanceStats(0f, 0f, 0f, 0, 0, 0f, 0f, PoseModel.FULL, null, autoFallback = false)
     }
 }
 

@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.disisot.app.R
+import com.disisot.app.domain.practice.InferenceDelegate
 import com.disisot.app.domain.practice.PerformanceStats
 import com.disisot.app.domain.practice.PoseModel
 import com.disisot.app.ui.theme.DanceTheme
@@ -42,6 +43,7 @@ fun PerformanceHud(
     stats: PerformanceStats,
     autoModel: Boolean,
     onSelectModel: (PoseModel) -> Unit,
+    onSelectDelegate: (InferenceDelegate) -> Unit,
     modifier: Modifier = Modifier,
     /** En teléfonos en vertical el cuerpo llena la imagen: panel más angosto y letra menor. */
     compact: Boolean = false,
@@ -60,20 +62,24 @@ fun PerformanceHud(
             color = DanceTheme.colors.brandText,
         )
         Spacer(Modifier.height(if (compact) Spacing.xs else Spacing.sm))
+        HudRow(stringResource(R.string.hud_sensor), stringResource(R.string.hud_fps_value, stats.sensorFps), tabular)
         HudRow(stringResource(R.string.hud_camera), stringResource(R.string.hud_fps_value, stats.cameraFps), tabular)
+        HudRow(stringResource(R.string.hud_prep), stringResource(R.string.hud_ms_value, stats.prepMs), tabular)
+        HudRow(
+            stringResource(R.string.hud_image),
+            if (stats.imageWidth > 0) stringResource(R.string.hud_image_value, stats.imageWidth, stats.imageHeight) else stringResource(R.string.hud_none),
+            tabular,
+        )
         HudRow(stringResource(R.string.hud_pose), stringResource(R.string.hud_fps_value, stats.poseFps), tabular)
         HudRow(stringResource(R.string.hud_inference), stringResource(R.string.hud_ms_value, stats.inferenceMs), tabular)
-        HudRow(stringResource(R.string.hud_accelerator), stats.delegate?.name ?: stringResource(R.string.hud_none), tabular)
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.hud_model),
-                style = tabular,
-                color = DanceTheme.colors.muted,
-                modifier = Modifier.weight(1f),
-            )
-            ModelOption(stringResource(R.string.hud_model_full), stats.model == PoseModel.FULL) { onSelectModel(PoseModel.FULL) }
-            ModelOption(stringResource(R.string.hud_model_lite), stats.model == PoseModel.LITE) { onSelectModel(PoseModel.LITE) }
+        OptionRow(stringResource(R.string.hud_accelerator), tabular) {
+            HudOption(stringResource(R.string.hud_delegate_gpu), stats.delegate == InferenceDelegate.GPU) { onSelectDelegate(InferenceDelegate.GPU) }
+            HudOption(stringResource(R.string.hud_delegate_cpu), stats.delegate == InferenceDelegate.CPU) { onSelectDelegate(InferenceDelegate.CPU) }
+        }
+        OptionRow(stringResource(R.string.hud_model), tabular) {
+            HudOption(stringResource(R.string.hud_model_full), stats.model == PoseModel.FULL) { onSelectModel(PoseModel.FULL) }
+            HudOption(stringResource(R.string.hud_model_lite), stats.model == PoseModel.LITE) { onSelectModel(PoseModel.LITE) }
         }
         val note = when {
             stats.autoFallback -> stringResource(R.string.hud_auto_fallback)
@@ -95,7 +101,15 @@ private fun HudRow(label: String, value: String, style: androidx.compose.ui.text
 }
 
 @Composable
-private fun ModelOption(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun OptionRow(label: String, style: androidx.compose.ui.text.TextStyle, options: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text = label, style = style, color = DanceTheme.colors.muted, modifier = Modifier.weight(1f))
+        options()
+    }
+}
+
+@Composable
+private fun HudOption(label: String, selected: Boolean, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
         contentPadding = PaddingValues(horizontal = Spacing.sm),

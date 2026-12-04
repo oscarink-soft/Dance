@@ -3,11 +3,19 @@ package com.disisot.app.camera
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.TotalCaptureResult
 import android.os.SystemClock
+import android.util.Log
+import android.util.Range
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import androidx.camera.camera2.interop.camera2Interop
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.SessionConfig
 import androidx.camera.core.SurfaceRequest
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
@@ -15,6 +23,7 @@ import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.lifecycle.LifecycleOwner
+import com.disisot.app.domain.practice.chooseFrameRateRange
 import android.util.Size
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -22,9 +31,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Cuadro de la cámara listo para analizar: derecho según la pantalla y sin espejar. */
-fun interface FrameConsumer {
+/** Recibe los cuadros de la cámara y las medidas para el panel de rendimiento. */
+interface CameraListener {
+    /** Cuadro listo para analizar: derecho según la pantalla y sin espejar. Hilo de análisis. */
     fun onFrame(frame: Bitmap, timestampMs: Long)
+
+    /** Tiempo que tomó preparar y entregar un cuadro (conversión + envío al detector). */
+    fun onFrameAnalyzed(durationMs: Long, width: Int, height: Int)
+
+    /** Cada cuadro que sale del sensor, se analice o no. Hilo de la cámara. */
+    fun onSensorFrame()
 }
 
 /**
@@ -53,7 +69,8 @@ class FrontCamera(context: Context) {
      * Abre la cámara ligada al ciclo de vida de [owner]. Usa la frontal; si el dispositivo no
      * tiene, la trasera. Lanza [NoCameraException] si no hay ninguna.
      */
-    suspend fun bind(owner: LifecycleOwner, displayRotation: Int, consumer: FrameConsumer) {
+    @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
+    suspend fun bind(owner: LifecycleOwner, displayRotation: Int, listener: CameraListener) {
         val cameraProvider = ProcessCameraProvider.awaitInstance(appContext)
         provider = cameraProvider
 
@@ -87,10 +104,38 @@ class FrontCamera(context: Context) {
             .setOutputImageRotationEnabled(true)
             .setTargetRotation(displayRotation)
             .build()
-            .also { it.setAnalyzer(analysisExecutor) { image -> analyze(image, consumer) } }
+            .also { it.setAnalyzer(analysisExecutor) { image -> analyze(image, listener) } }
+
+        // 30 cuadros por segundo aunque haya poca luz (ver chooseFrameRateRange), entre los rangos
+        // que admite esta combinación de vista previa + análisis.
+        val baseSession = SessionConfig.Builder(newPreview, newAnalysis).build()
+        val supported = runCatching {
+            cameraProvider.getCameraInfo(selector).getSupportedFrameRateRanges(baseSession).map { it.lower..it.upper }
+        }.getOrDefault(emptyList())
+        val chosen = chooseFrameRateRange(supported)
+        Log.i(LOG_TAG, "Cuadros por segundo pedidos: ${chosen ?: "sin cambio"} de ${supported.joinToString()}")
+
+        val session = SessionConfig.Builder(newPreview, newAnalysis)
+            .apply { if (chosen != null) setFrameRateRange(Range(chosen.first, chosen.last)) }
+            .camera2Interop {
+                // Cuenta los cuadros reales del sensor, para saber si el límite es la cámara o el análisis.
+                repeatingCaptureCallback = object : CameraCaptureSession.CaptureCallback() {
+                    override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
+                        listener.onSensorFrame()
+                    }
+                }
+            }
+            .build()
 
         cameraProvider.unbindAll()
-        cameraProvider.bindToLifecycle(owner, selector, newPreview, newAnalysis)
+        try {
+            cameraProvider.bindToLifecycle(owner, selector, session)
+        } catch (e: IllegalArgumentException) {
+            // Algún teléfono rechaza el rango pedido: mejor abrir la cámara sin pedirlo.
+            Log.w(LOG_TAG, "La cámara rechazó $chosen fps; se abre sin rango fijo", e)
+            cameraProvider.unbindAll()
+            cameraProvider.bindToLifecycle(owner, selector, baseSession)
+        }
         preview = newPreview
         analysis = newAnalysis
     }
@@ -114,7 +159,7 @@ class FrontCamera(context: Context) {
         analysisExecutor.shutdown()
     }
 
-    private fun analyze(image: ImageProxy, consumer: FrameConsumer) {
+    private fun analyze(image: ImageProxy, listener: CameraListener) {
         image.use {
             val timestampMs = SystemClock.uptimeMillis()
             val bitmap = it.toBitmap()
@@ -122,7 +167,8 @@ class FrontCamera(context: Context) {
             // dispositivo no lo respeta, se rota aquí.
             val rotation = it.imageInfo.rotationDegrees
             val upright = if (rotation == 0) bitmap else bitmap.rotated(rotation)
-            consumer.onFrame(upright, timestampMs)
+            listener.onFrame(upright, timestampMs)
+            listener.onFrameAnalyzed(SystemClock.uptimeMillis() - timestampMs, upright.width, upright.height)
         }
     }
 
@@ -133,6 +179,7 @@ class FrontCamera(context: Context) {
 
     private companion object {
         val ANALYSIS_SIZE = Size(640, 360)
+        const val LOG_TAG = "DanceFps"
     }
 }
 

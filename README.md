@@ -12,8 +12,8 @@ App Android para aprender a bailar frente a la cámara frontal, usada como el es
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 | Estructura, tema, navegación y lista de lecciones con datos de ejemplo | Aprobada |
-| 2 | Cámara frontal espejada, detección de pose y esqueleto del usuario | Lista, en revisión |
-| 3 | Silueta guía sincronizada, velocidad, bucle y conteo | Pendiente |
+| 2 | Cámara frontal espejada, detección de pose y esqueleto del usuario | Aprobada |
+| 3 | Silueta guía sincronizada, velocidad, bucle y conteo | En curso |
 | 4 | Comparación de poses, colores por segmento y puntaje | Pendiente |
 | 5 | Script de extracción de poses desde video | Pendiente |
 
@@ -91,22 +91,31 @@ Mientras practicas, la pantalla no se apaga y las barras del sistema se ocultan 
 
 ### Medir el rendimiento (FPS)
 
-Toca **FPS**, arriba a la derecha, para abrir el panel de rendimiento:
+Toca **FPS**, arriba a la derecha, para abrir el panel de rendimiento. Sigue el camino de cada cuadro, de la cámara al esqueleto:
 
-- **Cámara**: cuadros por segundo que entrega la cámara (normalmente 30).
-- **Poses**: cuadros por segundo que MediaPipe alcanza a procesar. Es la cifra que importa: el esqueleto se mueve a esta velocidad.
-- **Inferencia**: milisegundos desde que se envía un cuadro hasta que llega su pose (promedio de los últimos 30).
-- **Acelerador**: GPU o CPU. Se intenta la GPU y, si el teléfono no la admite o falla, se usa la CPU.
+| Medida | Qué es | Si es baja |
+|---|---|---|
+| **Sensor** | Cuadros por segundo que saca la cámara. La app pide 30 fijos. | Con poca luz algunas cámaras bajan igual: más luz. |
+| **Análisis** | Cuadros que llegan a prepararse. | Si es menor que *Sensor*, preparar cada cuadro es lento. |
+| **Preparación** | Milisegundos para convertir un cuadro y enviarlo a MediaPipe. | Más de 30 ms limita el análisis. |
+| **Imagen** | Tamaño del cuadro analizado (se pide 640 × 360). | Si es mucho mayor, la preparación se encarece. |
+| **Poses** | Poses por segundo que devuelve MediaPipe. Es la cifra que importa: el esqueleto se mueve a esta velocidad. | Si es menor que *Análisis*, el límite es el modelo: prueba `lite` o cambia de GPU a CPU. |
+| **Inferencia** | Milisegundos desde que se toma el cuadro hasta que llega su pose (promedio de los últimos 30). | El esqueleto va este tiempo por detrás de ti. |
+
+Debajo hay dos selectores:
+
+- **Acelerador**: GPU o CPU. Por defecto se intenta la GPU y, si falla, la CPU. En teléfonos con GPU modesta la CPU puede ser más rápida: compáralos.
 - **Modelo**: `full` (más preciso) o `lite` (más rápido). Se empieza con `full`; si va a menos de 15 poses por segundo durante 3 segundos seguidos, la app pasa sola a `lite`. Al elegir uno a mano, ya no cambia solo.
 
-Las mismas cifras se escriben en Logcat cada 2 segundos, con el panel abierto o cerrado:
+Las mismas cifras se escriben en Logcat cada 2 segundos, con el panel abierto o cerrado, junto con el rango de cuadros por segundo que se le pidió a la cámara:
 
 ```bash
 adb logcat -s DanceFps
 ```
 
 ```
-I DanceFps: camara=30.0 fps  pose=27.4 fps  inferencia=24 ms  modelo=full  GPU
+I DanceFps: Cuadros por segundo pedidos: 30..30 de 15..30, 30..30
+I DanceFps: sensor=30.0 fps  analisis=29.8 fps  prep=6 ms  img=360x640  pose=27.4 fps  inferencia=24 ms  modelo=full  GPU
 ```
 
 ### Modelos de pose

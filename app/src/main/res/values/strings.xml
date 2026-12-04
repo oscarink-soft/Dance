@@ -84,7 +84,11 @@
     <string name="hud_toggle">FPS</string>
     <string name="hud_toggle_description">Mostrar u ocultar el rendimiento</string>
     <string name="hud_title">Rendimiento</string>
-    <string name="hud_camera">Cámara</string>
+    <string name="hud_sensor">Sensor</string>
+    <string name="hud_camera">Análisis</string>
+    <string name="hud_prep">Preparación</string>
+    <string name="hud_image">Imagen</string>
+    <string name="hud_image_value">%1$d × %2$d</string>
     <string name="hud_pose">Poses</string>
     <string name="hud_inference">Inferencia</string>
     <string name="hud_accelerator">Acelerador</string>
@@ -92,6 +96,8 @@
     <string name="hud_fps_value">%.1f fps</string>
     <string name="hud_ms_value">%.0f ms</string>
     <string name="hud_none">—</string>
+    <string name="hud_delegate_gpu">GPU</string>
+    <string name="hud_delegate_cpu">CPU</string>
     <string name="hud_model_full">full</string>
     <string name="hud_model_lite">lite</string>
     <string name="hud_auto_fallback">Cambió solo a lite: con full iba a menos de 15 poses por segundo.</string>

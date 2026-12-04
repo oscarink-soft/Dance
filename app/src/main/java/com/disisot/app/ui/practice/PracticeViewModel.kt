@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.disisot.app.data.lesson.LessonRepository
+import com.disisot.app.camera.CameraListener
 import com.disisot.app.domain.model.LocalizedText
 import com.disisot.app.domain.practice.DetectedPose
 import com.disisot.app.domain.practice.FramingCheck
@@ -57,7 +58,7 @@ class PracticeViewModel(
     private val detector: PoseDetector,
     private val clock: () -> Long = SystemClock::uptimeMillis,
     private val log: (String) -> Unit = { Log.i(FPS_LOG_TAG, it) },
-) : ViewModel(), PoseDetector.Listener {
+) : ViewModel(), PoseDetector.Listener, CameraListener {
 
     private val _state = MutableStateFlow(PracticeUiState())
     val state: StateFlow<PracticeUiState> = _state.asStateFlow()
@@ -66,7 +67,9 @@ class PracticeViewModel(
     private val _pose = MutableStateFlow<DetectedPose?>(null)
     val pose: StateFlow<DetectedPose?> = _pose.asStateFlow()
 
+    private val sensorMeter = RateMeter()
     private val cameraMeter = RateMeter()
+    private val prepAverage = RollingAverage()
     private val poseMeter = RateMeter()
     private val inferenceAverage = RollingAverage()
     private val fallbackPolicy = ModelFallbackPolicy()
@@ -77,6 +80,10 @@ class PracticeViewModel(
     @Volatile private var model = PoseModel.FULL
     @Volatile private var delegate: InferenceDelegate? = null
     @Volatile private var autoFallback = false
+    /** Acelerador elegido a mano en el panel; null = automático (GPU y luego CPU). */
+    @Volatile private var delegatePreference: InferenceDelegate? = null
+    @Volatile private var imageWidth = 0
+    @Volatile private var imageHeight = 0
     @Volatile private var viewWidth = 0f
     @Volatile private var viewHeight = 0f
     private var lastLogMs = -1L
@@ -92,10 +99,18 @@ class PracticeViewModel(
 
     // --- Cámara (hilo de análisis) ---
 
-    fun onFrame(frame: Bitmap, timestampMs: Long) {
+    override fun onFrame(frame: Bitmap, timestampMs: Long) {
         cameraMeter.mark(clock())
         if (ready) detector.detect(frame, timestampMs)
     }
+
+    override fun onFrameAnalyzed(durationMs: Long, width: Int, height: Int) {
+        prepAverage.add(durationMs)
+        imageWidth = width
+        imageHeight = height
+    }
+
+    override fun onSensorFrame() = sensorMeter.mark(clock())
 
     fun onCameraRunning() = _state.update { it.copy(camera = CameraStatus.RUNNING) }
 
@@ -146,7 +161,11 @@ class PracticeViewModel(
             }
         }
         val stats = PerformanceStats(
+            sensorFps = sensorMeter.perSecond(now),
             cameraFps = cameraMeter.perSecond(now),
+            prepMs = prepAverage.average(),
+            imageWidth = imageWidth,
+            imageHeight = imageHeight,
             poseFps = poseMeter.perSecond(now),
             inferenceMs = inferenceAverage.average(),
             model = model,
@@ -169,11 +188,17 @@ class PracticeViewModel(
         if (selected != model) switchTo(selected)
     }
 
+    /** Elección manual del acelerador desde el panel, para comparar GPU y CPU en cada teléfono. */
+    fun selectDelegate(selected: InferenceDelegate) {
+        delegatePreference = selected
+        if (selected != delegate) switchTo(model)
+    }
+
     private fun switchTo(target: PoseModel) {
         ready = false
         model = target
         _state.update { it.copy(detector = DetectorStatus.LOADING) }
-        detector.start(target)
+        detector.start(target, delegatePreference)
     }
 
     private fun visibleRegion(pose: DetectedPose?): NormalizedRect {

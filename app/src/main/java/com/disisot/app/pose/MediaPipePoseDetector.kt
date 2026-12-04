@@ -53,8 +53,8 @@ class MediaPipePoseDetector(context: Context) : PoseDetector {
         this.listener = listener
     }
 
-    override fun start(model: PoseModel) {
-        runOnDetectorThread { load(model) }
+    override fun start(model: PoseModel, delegate: InferenceDelegate?) {
+        runOnDetectorThread { load(model, delegate) }
     }
 
     override fun detect(frame: Bitmap, timestampMs: Long) {
@@ -79,13 +79,19 @@ class MediaPipePoseDetector(context: Context) : PoseDetector {
         executor.shutdown()
     }
 
-    private fun load(model: PoseModel) {
+    private fun load(model: PoseModel, preferred: InferenceDelegate?) {
         if (closed) return
         closeLandmarker()
         currentModel = model
         val token = ++generation
 
-        val delegates = if (gpuFailed) listOf(InferenceDelegate.CPU) else listOf(InferenceDelegate.GPU, InferenceDelegate.CPU)
+        // Elegido a mano: ese primero y el otro de respaldo. Automático: GPU y luego CPU, salvo
+        // que la GPU ya haya fallado en este teléfono.
+        val delegates = when (preferred) {
+            InferenceDelegate.GPU -> listOf(InferenceDelegate.GPU, InferenceDelegate.CPU)
+            InferenceDelegate.CPU -> listOf(InferenceDelegate.CPU, InferenceDelegate.GPU)
+            null -> if (gpuFailed) listOf(InferenceDelegate.CPU) else listOf(InferenceDelegate.GPU, InferenceDelegate.CPU)
+        }
         var lastError: Throwable? = null
         for (delegate in delegates) {
             try {
@@ -141,7 +147,7 @@ class MediaPipePoseDetector(context: Context) : PoseDetector {
                     runOnDetectorThread {
                         if (token == generation) {
                             gpuFailed = true
-                            currentModel?.let(::load)
+                            currentModel?.let { load(it, InferenceDelegate.CPU) }
                         }
                     }
                 }

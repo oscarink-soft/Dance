@@ -59,6 +59,7 @@ import com.disisot.app.R
 import com.disisot.app.camera.FrontCamera
 import com.disisot.app.domain.practice.DetectedPose
 import com.disisot.app.domain.practice.FramingStatus
+import com.disisot.app.domain.practice.InferenceDelegate
 import com.disisot.app.domain.practice.PoseModel
 import com.disisot.app.ui.components.BackTextButton
 import com.disisot.app.ui.components.Kicker
@@ -103,7 +104,7 @@ private fun PracticeCameraRoute(lessonId: String, onBack: () -> Unit, modifier: 
 
     LaunchedEffect(camera, lifecycleOwner) {
         try {
-            camera.bind(lifecycleOwner, view.display?.rotation ?: Surface.ROTATION_0, viewModel::onFrame)
+            camera.bind(lifecycleOwner, view.display?.rotation ?: Surface.ROTATION_0, viewModel)
             mirrored = camera.isFront
             viewModel.onCameraRunning()
         } catch (e: CancellationException) {
@@ -133,6 +134,7 @@ private fun PracticeCameraRoute(lessonId: String, onBack: () -> Unit, modifier: 
         onBack = onBack,
         onToggleHud = viewModel::toggleHud,
         onSelectModel = viewModel::selectModel,
+        onSelectDelegate = viewModel::selectDelegate,
         onViewportChanged = viewModel::onViewportChanged,
         modifier = modifier,
         camera = {
@@ -161,6 +163,7 @@ fun PracticeContent(
     onBack: () -> Unit,
     onToggleHud: () -> Unit,
     onSelectModel: (PoseModel) -> Unit,
+    onSelectDelegate: (InferenceDelegate) -> Unit,
     onViewportChanged: (Float, Float) -> Unit,
     modifier: Modifier = Modifier,
     camera: @Composable () -> Unit,
@@ -234,6 +237,7 @@ fun PracticeContent(
                 stats = state.stats,
                 autoModel = state.autoModel,
                 onSelectModel = onSelectModel,
+                onSelectDelegate = onSelectDelegate,
                 compact = compactHud,
                 modifier = Modifier
                     .align(Alignment.TopEnd)

@@ -24,8 +24,11 @@ interface PoseDetector : AutoCloseable {
 
     fun setListener(listener: Listener?)
 
-    /** Carga (o cambia a) [model]. Mientras carga, los cuadros que lleguen se descartan. */
-    fun start(model: PoseModel)
+    /**
+     * Carga (o cambia a) [model]. Mientras carga, los cuadros que lleguen se descartan.
+     * [delegate] null prueba GPU y luego CPU; si se indica uno, se intenta primero ese.
+     */
+    fun start(model: PoseModel, delegate: InferenceDelegate? = null)
 
     /**
      * Envía un cuadro ya rotado a la orientación de la pantalla y sin espejar. [timestampMs] debe
