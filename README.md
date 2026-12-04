@@ -11,13 +11,20 @@ App Android para aprender a bailar frente a la cámara frontal, usada como el es
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| 1 | Estructura, tema, navegación y lista de lecciones con datos de ejemplo | Lista |
+| 1 | Estructura, tema, navegación y lista de lecciones con datos de ejemplo | Aprobada |
 | 2 | Cámara frontal espejada, detección de pose y esqueleto del usuario | Pendiente |
 | 3 | Silueta guía sincronizada, velocidad, bucle y conteo | Pendiente |
 | 4 | Comparación de poses, colores por segmento y puntaje | Pendiente |
 | 5 | Script de extracción de poses desde video | Pendiente |
 
-Capturas de la Fase 1: [`docs/screenshots/fase-1/`](docs/screenshots/fase-1/).
+Capturas de la Fase 1 (generadas con Roborazzi; todas en [`docs/screenshots/fase-1/`](docs/screenshots/fase-1/)):
+
+<p>
+  <img src="docs/screenshots/fase-1/01-lista-claro.png" width="220" alt="Lista de lecciones, tema claro">
+  <img src="docs/screenshots/fase-1/03-detalle-claro.png" width="220" alt="Detalle de lección, tema claro">
+  <img src="docs/screenshots/fase-1/05-detalle-oscuro.png" width="220" alt="Detalle de lección, tema oscuro">
+</p>
+<img src="docs/screenshots/fase-1/06-lista-tv-claro.png" width="668" alt="Lista de lecciones en televisor">
 
 ## Requisitos
 

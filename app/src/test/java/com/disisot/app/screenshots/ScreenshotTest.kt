@@ -5,7 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.disisot.app.data.lesson.AssetLessonRepository
 import com.disisot.app.data.settings.ThemeMode
@@ -123,12 +123,12 @@ class ScreenshotTest {
         const val OUTPUT = "../docs/screenshots/fase-1"
 
         /** Teléfono en vertical (412 × 915 dp), a 2× para que se vea nítido. */
-        const val PHONE = "w412dp-h915dp-port-xhdpi"
+        const val PHONE = "es-rMX-w412dp-h915dp-port-xhdpi"
 
         /** Mismo ancho, más alto, para ver la pantalla de detalle completa sin desplazar. */
-        const val PHONE_TALL = "w412dp-h1700dp-port-xhdpi"
+        const val PHONE_TALL = "es-rMX-w412dp-h1700dp-port-xhdpi"
 
         /** Televisor 1080p transmitido desde el teléfono (960 × 540 dp a 2×). */
-        const val TV = "w960dp-h540dp-land-xhdpi"
+        const val TV = "es-rMX-w960dp-h540dp-land-xhdpi"
     }
 }

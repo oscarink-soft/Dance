@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,9 +43,13 @@ fun CountBar(
     val colors = DanceTheme.colors
     val stepsText = stepCounts.sorted().joinToString(", ")
     val description = stringResource(R.string.count_bar_description, counts, stepsText)
+    val gap = if (large) 10.dp else 6.dp
     Row(
-        modifier = modifier.semantics { contentDescription = description },
-        horizontalArrangement = Arrangement.spacedBy(if (large) 10.dp else 6.dp),
+        modifier = modifier
+            .widthIn(max = cellWidth * counts + gap * (counts - 1))
+            .fillMaxWidth()
+            .semantics { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
         for (count in 1..counts) {
             val isStep = count in stepCounts
@@ -56,7 +60,7 @@ fun CountBar(
                 else -> colors.line
             }
             Column(
-                modifier = Modifier.width(cellWidth),
+                modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(

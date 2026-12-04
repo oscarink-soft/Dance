@@ -216,9 +216,9 @@ def build_pose(spec: LessonSpec, beat_position: float) -> list[tuple[float, floa
             wx, wy = ex + side * 52 + k.arm_sway, ey - 92
             ez, wz = -0.06, -0.16
         else:
-            # Codos junto al cuerpo, antebrazos hacia delante a la altura de la cintura.
-            ex, ey = sx + side * 22, sy + 146
-            wx, wy = ex - side * 26 + k.arm_sway, ey - 14 + abs(k.hip_shift) * 0.3
+            # Codos un poco separados del cuerpo, antebrazos hacia delante y arriba (altura de la cintura).
+            ex, ey = sx + side * 44, sy + 132
+            wx, wy = ex + side * 10 + k.arm_sway, ey - 44 + abs(k.hip_shift) * 0.3
             ez, wz = -0.04, -0.30
         pts[el] = (ex, ey, ez)
         pts[wr] = (wx, wy, wz)

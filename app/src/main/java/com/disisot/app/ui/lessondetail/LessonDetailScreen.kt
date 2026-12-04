@@ -308,34 +308,40 @@ private fun InstructorPreview(lesson: Lesson, timeMs: Long, modifier: Modifier =
     val count = lesson.countAt(timeMs)
     val isStep = count in lesson.summary.stepCounts
     val countDescription = stringResource(R.string.count_current_description, count)
-    Box(
+    Column(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        PoseFigure(
-            frame = lesson.frameAt(timeMs),
-            color = MaterialTheme.colorScheme.onBackground,
-            strokeWidth = 9.dp,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(vertical = Spacing.lg)
-                .fillMaxHeight()
-                .aspectRatio(lesson.video.aspectRatio),
-        )
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.displayLarge,
-            color = if (isStep) DanceTheme.colors.brandText else DanceTheme.colors.muted,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(Spacing.lg)
-                .semantics { contentDescription = countDescription },
-        )
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            PoseFigure(
+                frame = lesson.frameAt(timeMs),
+                color = MaterialTheme.colorScheme.onBackground,
+                strokeWidth = 9.dp,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(top = Spacing.xl)
+                    .fillMaxHeight()
+                    .aspectRatio(lesson.video.aspectRatio),
+            )
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.displayLarge,
+                color = if (isStep) DanceTheme.colors.brandText else DanceTheme.colors.muted,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(Spacing.lg)
+                    .semantics { contentDescription = countDescription },
+            )
+        }
         Column(
             Modifier
-                .align(Alignment.BottomStart)
-                .padding(Spacing.lg),
+                .fillMaxWidth()
+                .padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.sm, bottom = Spacing.lg),
         ) {
             Text(
                 text = stringResource(R.string.detail_preview_label),

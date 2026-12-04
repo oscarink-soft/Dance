@@ -18,12 +18,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.disisot.app.R
 import com.disisot.app.ui.components.BackTextButton
-import com.disisot.app.ui.components.Kicker
 import com.disisot.app.ui.theme.DanceTheme
 import com.disisot.app.ui.theme.Spacing
 
 /**
- * Pantalla de práctica en modo espejo. En la Fase 1 solo existe la ruta;
+ * Pantalla de práctica en modo espejo para la lección [lessonId]. En la Fase 1 solo existe la ruta;
  * la cámara frontal y la detección de pose llegan en la Fase 2.
  */
 @Composable
@@ -39,8 +38,6 @@ fun PracticeScreen(lessonId: String, onBack: () -> Unit, modifier: Modifier = Mo
         ) {
             BackTextButton(stringResource(R.string.action_back), onBack)
             Column(Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xxl)) {
-                Kicker(lessonId)
-                Spacer(Modifier.height(Spacing.md))
                 Text(
                     text = stringResource(R.string.practice_title),
                     style = MaterialTheme.typography.displayMedium,

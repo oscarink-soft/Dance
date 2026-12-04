@@ -1,6 +1,5 @@
 package com.disisot.app.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -115,9 +114,9 @@ fun TopRow(
             .fillMaxWidth()
             .heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         start()
+        Spacer(Modifier.weight(1f))
         end()
     }
 }
