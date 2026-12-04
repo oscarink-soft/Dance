@@ -14,8 +14,8 @@ App Android para aprender a bailar frente a la cámara frontal, usada como el es
 | 1 | Estructura, tema, navegación y lista de lecciones con datos de ejemplo | Aprobada |
 | 2 | Cámara frontal espejada, detección de pose y esqueleto del usuario | Aprobada |
 | 3 | Silueta guía sincronizada, velocidad, bucle y conteo | Aprobada |
-| 4 | Comparación de poses, colores por segmento y puntaje | Lista para revisión |
-| 5 | Script de extracción de poses desde video | Pendiente |
+| 4 | Comparación de poses, colores por segmento, puntaje y vista desde arriba | Aprobada |
+| 5 | Script de extracción de poses desde video | Lista para revisión |
 
 Capturas de la Fase 1 (generadas con Roborazzi; todas en [`docs/screenshots/fase-1/`](docs/screenshots/fase-1/)):
 
@@ -66,6 +66,8 @@ La vista desde arriba, con el básico adelante y atrás: en el detalle de la lec
   <img src="docs/screenshots/fase-4/12-vista-superior-bailando.png" width="220" alt="Bailando: el derecho atrás en el 5">
 </p>
 <img src="docs/screenshots/fase-4/10-vista-superior-detalle-tv.png" width="668" alt="Detalle en el televisor: de frente y desde arriba">
+
+La Fase 5 no cambia pantallas. Agrega el extractor de lecciones: ver [Generar una lección desde un video](#generar-una-lección-desde-un-video).
 
 ## Requisitos
 
@@ -241,6 +243,14 @@ Corre las pruebas unitarias y dibuja todas las pantallas con Robolectric para de
 
 La cámara, MediaPipe, la voz del teléfono y el reproductor de video no corren en la computadora: se prueban en el teléfono.
 
+El extractor de lecciones tiene sus propias pruebas, en Python. No necesitan MediaPipe, solo numpy y ffmpeg:
+
+```bash
+python3 -m unittest discover -s tools/pose_extractor/tests -t tools/pose_extractor
+```
+
+Cubren el relleno y suavizado, la ubicación y elección de la vuelta, el cierre del bucle, la detección del bpm, la vista superior (con un bailarín sintético que sigue los pasos como la app, con ruido) y la validación con las reglas de la app. También corren el proceso completo con un video real y un detector simulado.
+
 Para regenerar las capturas de pantalla en `docs/screenshots/`:
 
 ```bash
@@ -266,9 +276,24 @@ Si una lección tiene errores de formato, la app la omite y muestra al final de 
 
 El formato completo está en [`docs/formato-leccion.md`](docs/formato-leccion.md).
 
-### Generar el JSON desde un video
+### Generar una lección desde un video
 
-En la Fase 5 se agrega `tools/pose_extractor/`: un script de Python con MediaPipe que recibe el video de un instructor y genera `lesson.json`, con una propuesta de los pasos vistos desde arriba (`floor`) para revisar.
+`tools/pose_extractor/extract_lesson.py` recibe el video de un instructor y deja la lección lista en los assets: `lesson.json` y `video.mp4` con una vuelta de la cuenta, más una propuesta de los pasos vistos desde arriba.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r tools/pose_extractor/requirements.txt   # y ffmpeg instalado en el sistema
+.venv/bin/python tools/pose_extractor/extract_lesson.py clase.mp4 \
+    --bpm 100 --first-count 3.25 --id salsa-basico-cruzado --title "Básico cruzado" \
+    --preview revision.mp4
+```
+
+- `--first-count` es el segundo del video en el que cae un 1.
+- El script detecta la pose en cada cuadro con el mismo modelo de MediaPipe que la app y elige la vuelta más representativa. La recorta para que el 1 quede en el primer cuadro y valida la lección con las reglas de la app.
+- `revision.mp4` muestra el esqueleto y la cuenta dibujados, para comprobar que los números caen con los pies.
+- La vista superior es una propuesta: revísala en el detalle de la lección antes de publicarla.
+
+Todas las opciones, cómo grabar al instructor y cómo se calcula la vista superior están en [`tools/pose_extractor/README.md`](tools/pose_extractor/README.md).
 
 ### Lecciones de ejemplo (sintéticas)
 
@@ -309,6 +334,7 @@ app/src/main/java/com/disisot/app/
     │                    arriba, puntaje,
     │                    avisos, panel de FPS
     └── settings/        Tema claro / oscuro
+tools/pose_extractor/    Extractor de lecciones desde video (Python + MediaPipe) y sus pruebas
 tools/synthetic/         Generador de lecciones de ejemplo
 tools/models/            Descarga de los modelos de MediaPipe
 docs/                    Formato de lección y capturas

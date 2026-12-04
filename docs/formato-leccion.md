@@ -48,7 +48,7 @@ Cada lección vive en `app/src/main/assets/lessons/<carpeta>/` y tiene dos archi
 | `video.file` | sí | Nombre del video dentro de la carpeta. |
 | `video.width`, `video.height` | sí | Tamaño del video en píxeles. Hacen falta para calcular ángulos reales a partir de coordenadas normalizadas. |
 | `video.mirrored` | no | `true` si el video ya viene espejado. |
-| `source.kind` | no | `synthetic` (generado) o `mediapipe` (extraído de video). |
+| `source.kind` | no | `synthetic` (generado) o `mediapipe` (extraído de video con `tools/pose_extractor`). La app no lo usa; las lecciones extraídas agregan `source.model` (modelo usado) y `source.cycleStartMs` (dónde empezaba la vuelta en el video original). |
 | `fps` | no | Cuadros por segundo de la secuencia. |
 | `frames` | sí | Lista de cuadros, con `t` estrictamente creciente. |
 | `floor` | no | Pasos vistos desde arriba (ver abajo). Sin este campo, la lección no muestra la vista superior. |
@@ -70,6 +70,7 @@ Convenciones:
 
 - **x, y** están normalizados a [0, 1] respecto al ancho y alto del video; y crece hacia abajo.
 - **z** es la profundidad relativa de MediaPipe (negativa = más cerca de la cámara).
+- En lecciones extraídas de video, un punto que queda fuera de la imagen (por ejemplo, un pie cortado) puede tener x o y fuera de [0, 1]: MediaPipe estima dónde estaría. Su visibilidad es baja.
 - **Izquierda y derecha son las de la persona.** Si el instructor mira a la cámara, su lado izquierdo aparece a la derecha de la imagen.
 - **Las coordenadas nunca van espejadas.** La app espeja al dibujar, en modo espejo.
 

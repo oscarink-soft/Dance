@@ -22,12 +22,15 @@ class BundledLessonsTest {
         val catalog = repo.catalog()
 
         assertTrue("Problemas: ${catalog.problems}", catalog.problems.isEmpty())
-        assertEquals(listOf("salsa-basico-adelante-atras", "salsa-basico-lateral"), catalog.lessons.map { it.id })
+        assertTrue(catalog.lessons.map { it.id }.containsAll(listOf("salsa-basico-adelante-atras", "salsa-basico-lateral")))
+        assertEquals("ids repetidos", catalog.lessons.size, catalog.lessons.map { it.id }.toSet().size)
 
         for (summary in catalog.lessons) {
             val lesson = repo.lesson(summary.id)
             assertTrue(lesson.frames.all { it.landmarks.size == PoseLandmark.COUNT })
-            assertTrue(lesson.frames.all { frame -> frame.landmarks.all { it.x in 0f..1f && it.y in 0f..1f } })
+            // Las sintéticas quedan dentro de la imagen; MediaPipe puede ubicar fuera un pie que no se ve.
+            val range = if (lesson.sourceKind == "synthetic") 0f..1f else -1f..2f
+            assertTrue(summary.id, lesson.frames.all { frame -> frame.landmarks.all { it.x in range && it.y in range } })
             // Una vuelta de la secuencia dura lo mismo que los 8 tiempos a ese bpm (±1 cuadro).
             val frameMs = 1000.0 / lesson.fps
             assertTrue(abs(lesson.durationMs + frameMs - summary.cycleDurationMs) <= frameMs)
@@ -36,14 +39,17 @@ class BundledLessonsTest {
     }
 
     /**
-     * Cada paso de la vista superior va hacia el mismo lado que el tobillo del instructor:
-     * adelante = más cerca de la cámara (z menor); hacia su derecha = x menor en la imagen.
+     * En las lecciones sintéticas, cada paso de la vista superior va hacia el mismo lado que el
+     * tobillo del instructor: adelante = más cerca de la cámara (z menor); hacia su derecha = x
+     * menor en la imagen. (En las extraídas de video la profundidad de MediaPipe es aproximada:
+     * su vista superior se revisa a mano.)
      */
     @Test
     fun `la vista superior coincide con los pies del instructor`() = runTest {
         val repo = AssetLessonRepository(DirectoryAssetSource(MAIN_ASSETS), ioDispatcher = StandardTestDispatcher(testScheduler))
         for (summary in repo.catalog().lessons) {
             val lesson = repo.lesson(summary.id)
+            if (lesson.sourceKind != "synthetic") continue
             val plan = requireNotNull(lesson.floor) { "${summary.id} no trae los pasos vistos desde arriba" }
             fun timeOf(count: Int) = lesson.firstCountMs + ((count - 1) * summary.beatMs).toLong()
             val rest = lesson.frameAt(timeOf(4)) // pausa: los dos pies en su lugar
