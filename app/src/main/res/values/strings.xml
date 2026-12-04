@@ -49,6 +49,7 @@
     <string name="tip_full_body">Que se vea tu cuerpo completo, de la cabeza a los pies.</string>
     <string name="tip_phone_height">Apoya el teléfono a la altura de la cintura, en vertical u horizontal.</string>
     <string name="tip_cast">Para verte en grande, transmite la pantalla al televisor.</string>
+    <string name="tip_colors">Mientras bailas, tu esqueleto se pinta de verde donde coincides con el instructor, amarillo donde estás cerca y rosa donde te alejas.</string>
     <string name="detail_error">No se pudo abrir la lección.</string>
     <string name="count_bar_description">Cuenta de %1$d tiempos. Pasos en %2$s.</string>
     <string name="count_current_description">Tiempo %d</string>
@@ -100,11 +101,10 @@
     <string name="session_paused_title">En pausa</string>
     <string name="session_paused_body">Toca Seguir y colócate frente a la cámara: empezamos con la cuenta.</string>
     <string name="session_finished_kicker">Práctica terminada</string>
-    <plurals name="session_finished_title">
-        <item quantity="one">Completaste %d vuelta</item>
-        <item quantity="other">Completaste %d vueltas</item>
+    <plurals name="session_finished_summary">
+        <item quantity="one">Completaste %1$d vuelta a %2$s.</item>
+        <item quantity="other">Completaste %1$d vueltas a %2$s.</item>
     </plurals>
-    <string name="session_finished_body">A %1$s de velocidad. Repite hasta que el paso salga sin mirar la silueta.</string>
     <string name="session_again">Otra vez</string>
     <string name="session_back">Volver a la lección</string>
     <string name="control_pause">Pausar</string>
@@ -117,6 +117,27 @@
     <string name="controls_show_description">Mostrar los controles</string>
     <string name="video_box_description">Video del instructor, sincronizado con la cuenta</string>
     <string name="lesson_failed_body">Vuelve a la lista e inténtalo de nuevo.</string>
+
+    <!-- Puntaje -->
+    <string name="score_out_of">de 100</string>
+    <string name="score_posture">Postura</string>
+    <string name="score_arms">Brazos</string>
+    <string name="score_none">—</string>
+    <string name="score_excellent">Excelente</string>
+    <string name="score_very_good">Muy bien</string>
+    <string name="score_good">Vas bien</string>
+    <string name="score_keep_going">Sigue practicando</string>
+    <string name="score_description">Puntaje %1$d de 100. Postura %2$s, brazos %3$s.</string>
+    <string name="score_so_far">Puntaje hasta ahora: %1$d · Postura %2$s · Brazos %3$s</string>
+    <string name="score_advice_arms">Para la próxima: cuida los brazos; mira dónde los pone la silueta en cada tiempo.</string>
+    <string name="score_advice_posture">Para la próxima: cuida la postura y los pasos; torso derecho y rodillas como la silueta.</string>
+    <string name="score_advice_even">Repite hasta que el paso te salga sin mirar la silueta.</string>
+    <string name="score_advice_faster">Ya te sale muy bien: prueba a una velocidad mayor.</string>
+    <string name="score_advice_next">Ya te sale muy bien: prueba la siguiente lección.</string>
+    <string name="score_missing_title">No pudimos medir tu baile</string>
+    <string name="score_missing_body">Necesitamos verte de la cabeza a los pies mientras bailas.</string>
+    <string name="low_light_title">Poca luz</string>
+    <string name="low_light_body">La cámara va lenta y la detección también. Enciende más luces o abre las cortinas.</string>
 
     <!-- Panel de rendimiento -->
     <string name="hud_toggle">FPS</string>

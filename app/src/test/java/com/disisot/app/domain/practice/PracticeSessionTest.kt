@@ -184,6 +184,20 @@ class PracticeSessionTest {
     }
 
     @Test
+    fun `tiempo de leccion de un cuadro de camara solo mientras se baila`() {
+        val s = session()
+        s.advance(1_200)
+        assertNull("en la entrada no se compara", s.danceTimeAt(now))
+        val one = s.advance(2_400) // la entrada empezó en 1 008 ms: ya pasó el 1
+        assertEquals(SessionPhase.DANCING, one.phase)
+        val elapsed = one.elapsedMs
+        // Un cuadro tomado 100 ms antes corresponde a 100 ms antes en la lección.
+        assertEquals(elapsed - 100, s.danceTimeAt(now - 100))
+        // Uno tomado antes del 1 (aún en la entrada) no cuenta.
+        assertNull(s.danceTimeAt(now - elapsed - 50))
+    }
+
+    @Test
     fun `una salida breve no pausa`() {
         val s = session()
         s.startDancing()

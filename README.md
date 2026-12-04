@@ -13,8 +13,8 @@ App Android para aprender a bailar frente a la cámara frontal, usada como el es
 |---|---|---|
 | 1 | Estructura, tema, navegación y lista de lecciones con datos de ejemplo | Aprobada |
 | 2 | Cámara frontal espejada, detección de pose y esqueleto del usuario | Aprobada |
-| 3 | Silueta guía sincronizada, velocidad, bucle y conteo | Lista para revisión |
-| 4 | Comparación de poses, colores por segmento y puntaje | Pendiente |
+| 3 | Silueta guía sincronizada, velocidad, bucle y conteo | Aprobada |
+| 4 | Comparación de poses, colores por segmento y puntaje | Lista para revisión |
 | 5 | Script de extracción de poses desde video | Pendiente |
 
 Capturas de la Fase 1 (generadas con Roborazzi; todas en [`docs/screenshots/fase-1/`](docs/screenshots/fase-1/)):
@@ -48,6 +48,15 @@ Capturas de la Fase 3 (todas en [`docs/screenshots/fase-3/`](docs/screenshots/fa
   <img src="docs/screenshots/fase-3/09-terminaste.png" width="220" alt="Fin de la práctica">
 </p>
 <img src="docs/screenshots/fase-3/05-tv-bailando.png" width="668" alt="Bailando en el televisor">
+
+Capturas de la Fase 4 (todas en [`docs/screenshots/fase-4/`](docs/screenshots/fase-4/)). El maniquí hace la pose del instructor con el brazo izquierdo abajo y el antebrazo derecho girado. Los colores salen del comparador real de la app. Los puntajes de las pantallas finales son de ejemplo.
+
+<p>
+  <img src="docs/screenshots/fase-4/01-colores-bailando.png" width="220" alt="Colores por segmento mientras bailas">
+  <img src="docs/screenshots/fase-4/03-puntaje-final.png" width="220" alt="Puntaje final con postura y brazos">
+  <img src="docs/screenshots/fase-4/06-poca-luz.png" width="220" alt="Aviso de poca luz">
+</p>
+<img src="docs/screenshots/fase-4/04-puntaje-final-tv.png" width="668" alt="Puntaje final en el televisor">
 
 ## Requisitos
 
@@ -116,6 +125,36 @@ No hay botón de empezar: cuando la app te ve completo durante 1 segundo, cuenta
 - **Pausa manual**: *Pausar* no se reanuda sola; toca *Seguir* y colócate frente a la cámara.
 - Mientras bailas, los controles se ocultan a los 4 segundos para que veas tus pies. Toca la pantalla para mostrarlos.
 
+### Colores y puntaje
+
+Mientras bailas, cada parte de tu esqueleto se pinta según qué tan parecida está a la del instructor:
+
+| Color | Diferencia con el instructor |
+|---|---|
+| Verde | Hasta 20° |
+| Amarillo | De 20° a 40° |
+| Rosa (y más grueso) | Más de 40° |
+| Blanco | Sin medir (esa parte no se ve bien) |
+
+Cómo se compara:
+
+- **Ángulos, no posiciones.** Se miden 10 ángulos en 2D: inclinación del torso, línea de hombros, y hombros, codos, caderas y rodillas de cada lado. Así no importa tu estatura ni dónde estés parado. Cada segmento toma el color del ángulo que lo mueve: el brazo, el del hombro; el antebrazo, el del codo; el muslo, el de la cadera; la pierna y el pie, el de la rodilla.
+- **Tiempo de reacción.** Al seguir a alguien siempre vas un poco detrás. Tu pose se compara con la del instructor que mejor coincide entre 0.4 s antes y 0.15 s después (en tiempo real, a cualquier velocidad). Llegar más tarde que eso sí cuenta como error.
+- **Sin parpadeo.** Las diferencias se suavizan (~150 ms) antes de elegir el color, y una parte que deja de verse vuelve a blanco a los 0.5 s.
+- Solo se compara mientras bailas (no en la entrada 5, 6, 7, 8 ni en pausa) y con el cuerpo completo en cuadro.
+
+**Puntaje** (0 a 100), al final y en la pausa:
+
+- Cada medición da 100 % hasta 15° de diferencia y baja en línea recta hasta 0 % a los 60°.
+- **Postura**: inclinación del torso, línea de hombros, caderas y rodillas. **Brazos**: apertura de cada brazo respecto al torso y codos. El total es el promedio de los dos.
+- Hacen falta al menos 20 mediciones; si no, la pantalla final dice que no pudo medir y por qué.
+- El consejo final señala el grupo más bajo si está 5 puntos o más por debajo del otro; con 90 o más, sugiere subir la velocidad o pasar a la siguiente lección.
+- *Otra vez* empieza el puntaje desde cero.
+
+**Poca luz:** si la cámara entrega menos de 20 cuadros por segundo durante 3 s, aparece un aviso arriba a la izquierda mientras esperas; se quita cuando pasa de 24 durante 3 s. Con poca luz la cámara alarga la exposición y la detección se vuelve lenta e imprecisa.
+
+**Límite de la comparación en 2D:** los pasos hacia adelante y atrás (como el básico adelante-atrás) apenas cambian los ángulos vistos de frente. La comparación capta bien brazos, torso y pasos laterales, pero es menos exigente con la profundidad.
+
 ### La voz de la cuenta
 
 Decir "uno" con el sintetizador en el momento llegaría tarde: tarda de 100 a 400 ms y varía. Por eso la primera vez la app genera los números *uno … ocho* con la voz de Google del teléfono, guarda cada uno como archivo, le quita el silencio inicial y los carga en `SoundPool`, que los reproduce al instante. Cada número se lanza 40 ms antes del tiempo, para compensar la demora del audio. Las siguientes prácticas usan los archivos guardados.
@@ -173,7 +212,10 @@ Corre las pruebas unitarias y dibuja todas las pantallas con Robolectric para de
 - colocación de la silueta guía (escala por torso, lados sin invertir, suavizado, posición sin usuario);
 - sincronía del video (corrección por velocidad, saltos con espera, cruce del bucle);
 - recorte del silencio de los WAV de la voz y el clic de respaldo;
-- ViewModels de lista, detalle, ajustes y modo espejo (con detector de pose y sonido simulados; la sesión usa la lección 1 real).
+- ángulos del cuerpo (signo con el espejo, partes que no se ven, inclinación del torso);
+- comparación con ventana de reacción (va detrás, va adelante, demasiado tarde, cruce del ciclo, ventana según la velocidad);
+- colores por segmento (umbrales, suavizado, olvido), puntaje (créditos, grupos, mínimo de mediciones, grupo más bajo) y aviso de poca luz;
+- ViewModels de lista, detalle, ajustes y modo espejo (con detector de pose y sonido simulados; la sesión usa la lección 1 real). En la práctica completa: bailar igual que el instructor da todo verde y 95 o más; con los brazos abajo, los codos salen en rosa y *Brazos* queda como el grupo más bajo; fuera de cuadro no suma; *Otra vez* reinicia el puntaje.
 
 La cámara, MediaPipe, la voz del teléfono y el reproductor de video no corren en la computadora: se prueban en el teléfono.
 
@@ -224,7 +266,9 @@ app/src/main/java/com/disisot/app/
 ├── DanceApp.kt, MainActivity.kt, AppContainer.kt   (inyección de dependencias manual)
 ├── domain/model/        Lesson, PoseFrame, Landmark, PoseLandmark (33 puntos), Skeleton
 ├── domain/practice/     Encuadre, FPS, cambio de modelo, mapeo cámara → pantalla,
-│                        sesión (reloj, cuenta, pausas), silueta guía, sincronía del video
+│                        sesión (reloj, cuenta, pausas), silueta guía, sincronía del video,
+│                        aviso de poca luz
+├── domain/scoring/      Ángulos del cuerpo, comparación con el instructor, colores y puntaje
 ├── audio/               Voz de la cuenta (TextToSpeech → archivos → SoundPool) y clic
 ├── data/lesson/         DTO del JSON, LessonParser (valida), AssetLessonRepository
 ├── data/settings/       Preferencia de tema (DataStore)
@@ -236,8 +280,9 @@ app/src/main/java/com/disisot/app/
     ├── navigation/      Navigation 3
     ├── lessons/         Lista de lecciones
     ├── lessondetail/    Detalle con vista previa animada del instructor
-    ├── practice/        Modo espejo: permiso, cámara, esqueleto, silueta, cuenta,
-    │                    controles, video del instructor (Media3), avisos, panel de FPS
+    ├── practice/        Modo espejo: permiso, cámara, esqueleto con colores, silueta,
+    │                    cuenta, controles, video del instructor (Media3), puntaje,
+    │                    avisos, panel de FPS
     └── settings/        Tema claro / oscuro
 tools/synthetic/         Generador de lecciones de ejemplo
 tools/models/            Descarga de los modelos de MediaPipe

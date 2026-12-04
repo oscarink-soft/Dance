@@ -66,6 +66,7 @@ import com.disisot.app.domain.practice.InferenceDelegate
 import com.disisot.app.domain.practice.PoseModel
 import com.disisot.app.domain.practice.SessionPhase
 import com.disisot.app.domain.practice.allowsDancing
+import com.disisot.app.domain.scoring.SegmentMatches
 import com.disisot.app.ui.components.BackTextButton
 import com.disisot.app.ui.components.Kicker
 import com.disisot.app.ui.components.PrimaryButton
@@ -103,6 +104,7 @@ private fun PracticeCameraRoute(lessonId: String, onBack: () -> Unit, modifier: 
     val state by viewModel.state.collectAsStateWithLifecycle()
     val pose = viewModel.pose.collectAsStateWithLifecycle()
     val ghost = viewModel.ghost.collectAsStateWithLifecycle()
+    val feedback = viewModel.feedback.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -160,6 +162,7 @@ private fun PracticeCameraRoute(lessonId: String, onBack: () -> Unit, modifier: 
         state = state,
         pose = { pose.value },
         ghost = { ghost.value },
+        feedback = { feedback.value },
         mirrored = mirrored,
         actions = actions,
         modifier = modifier,
@@ -221,6 +224,7 @@ fun PracticeContent(
     mirrored: Boolean,
     actions: PracticeActions,
     modifier: Modifier = Modifier,
+    feedback: () -> SegmentMatches? = { null },
     controlsTimeoutMs: Long? = CONTROLS_TIMEOUT_MS,
     camera: @Composable () -> Unit,
     referenceVideo: @Composable (Modifier) -> Unit,
@@ -277,8 +281,13 @@ fun PracticeContent(
                 color = MaterialTheme.colorScheme.primary,
                 outline = colors.overlayOutline,
                 mirrored = mirrored,
+                feedback = feedback,
                 modifier = Modifier.fillMaxSize(),
             )
+            // Al terminar, la cámara pasa a segundo plano para que el puntaje se lea completo.
+            if (state.session.phase == SessionPhase.FINISHED) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)))
+            }
         }
 
         // Barra superior sobre un degradado, para leerla sobre cualquier fondo.
@@ -338,6 +347,16 @@ fun PracticeContent(
             ) {
                 referenceVideo(Modifier.fillMaxSize())
             }
+        }
+
+        if (state.lowLight && !running && !state.hudVisible) {
+            LowLightHint(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Start))
+                    .padding(top = 64.dp, start = Spacing.lg)
+                    .widthIn(max = minOf(maxWidth * 0.6f, 380.dp)),
+            )
         }
 
         if (state.hudVisible) {
@@ -405,6 +424,7 @@ private fun BottomPanel(
             )
             session.phase == SessionPhase.FINISHED -> FinishedPanel(
                 session = session,
+                large = large,
                 onAgain = actions.onRestart,
                 onBack = actions.onBack,
             )
@@ -416,11 +436,7 @@ private fun BottomPanel(
                 large = large,
                 wide = wide,
             )
-            session.phase == SessionPhase.PAUSED -> StatusBanner(
-                title = stringResource(R.string.session_paused_title),
-                body = stringResource(R.string.session_paused_body),
-                accent = colors.muted,
-            )
+            session.phase == SessionPhase.PAUSED -> PausedPanel(session)
             state.camera == CameraStatus.STARTING || state.detector == DetectorStatus.LOADING -> StatusBanner(
                 title = stringResource(R.string.practice_preparing),
                 body = null,

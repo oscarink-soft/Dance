@@ -19,6 +19,7 @@ import com.disisot.app.domain.practice.FramingStatus
 import com.disisot.app.domain.practice.GhostAligner
 import com.disisot.app.domain.practice.InferenceDelegate
 import com.disisot.app.domain.practice.InstructorReference
+import com.disisot.app.domain.practice.LowLightCheck
 import com.disisot.app.domain.practice.ModelFallbackPolicy
 import com.disisot.app.domain.practice.NormalizedRect
 import com.disisot.app.domain.practice.PerformanceStats
@@ -31,6 +32,12 @@ import com.disisot.app.domain.practice.SessionSnapshot
 import com.disisot.app.domain.practice.StableValue
 import com.disisot.app.domain.practice.ViewportMapper
 import com.disisot.app.domain.practice.allowsDancing
+import com.disisot.app.domain.scoring.FeedbackSmoother
+import com.disisot.app.domain.scoring.JointAngles
+import com.disisot.app.domain.scoring.PoseComparer
+import com.disisot.app.domain.scoring.PracticeScore
+import com.disisot.app.domain.scoring.ScoreKeeper
+import com.disisot.app.domain.scoring.SegmentMatches
 import com.disisot.app.pose.PoseDetector
 import com.disisot.app.ui.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +68,8 @@ data class SessionView(
     val interrupted: Boolean = false,
     val speed: Float = 1f,
     val loop: Boolean = false,
+    /** Puntaje acumulado; solo se muestra en pausa y al terminar (null mientras se baila o sin datos). */
+    val score: PracticeScore? = null,
 )
 
 data class PracticeUiState(
@@ -71,6 +80,8 @@ data class PracticeUiState(
     val video: ReferenceVideoInfo? = null,
     val videoVisible: Boolean = true,
     val session: SessionView = SessionView(),
+    /** La cámara entrega pocos cuadros por falta de luz. */
+    val lowLight: Boolean = false,
     val camera: CameraStatus = CameraStatus.STARTING,
     val detector: DetectorStatus = DetectorStatus.LOADING,
     val framing: FramingStatus = FramingStatus.NO_PERSON,
@@ -108,6 +119,10 @@ class PracticeViewModel(
     private val _ghost = MutableStateFlow<DetectedPose?>(null)
     val ghost: StateFlow<DetectedPose?> = _ghost.asStateFlow()
 
+    /** Color de cada segmento del esqueleto según su parecido con el instructor; null si no se baila. */
+    private val _feedback = MutableStateFlow<SegmentMatches?>(null)
+    val feedback: StateFlow<SegmentMatches?> = _feedback.asStateFlow()
+
     /** Estado de la sesión en cada cuadro de pantalla, para sincronizar el video. */
     private val _snapshot = MutableStateFlow<SessionSnapshot?>(null)
     val snapshot: StateFlow<SessionSnapshot?> = _snapshot.asStateFlow()
@@ -125,6 +140,11 @@ class PracticeViewModel(
     private var lesson: Lesson? = null
     private var session: PracticeSession? = null
     @Volatile private var aligner: GhostAligner? = null
+    private var comparer: PoseComparer? = null
+    private val smoother = FeedbackSmoother()
+    private val scoreKeeper = ScoreKeeper()
+    private var lastCompared: DetectedPose? = null
+    private val lowLightCheck = LowLightCheck()
 
     @Volatile private var ready = false
     @Volatile private var model = PoseModel.FULL
@@ -150,6 +170,7 @@ class PracticeViewModel(
             }
             lesson = loaded
             aligner = GhostAligner(InstructorReference.from(loaded))
+            comparer = PoseComparer.forLesson(loaded)
             session = PracticeSession.forLesson(loaded)
             _state.update {
                 it.copy(
@@ -231,7 +252,10 @@ class PracticeViewModel(
 
     fun toggleLoop() = act { setLoop(!loop) }
 
-    fun restart() = act { restart() }
+    fun restart() {
+        scoreKeeper.reset()
+        act { restart() }
+    }
 
     fun toggleVideo() = _state.update { it.copy(videoVisible = !it.videoVisible) }
 
@@ -264,6 +288,7 @@ class PracticeViewModel(
         snapshot.cue?.let(countSound::play)
         _snapshot.value = snapshot
         placeGhost(lesson, snapshot.lessonTimeMs, now)
+        compare(session, snapshot, canDance, now)
         val view = SessionView(
             phase = snapshot.phase,
             count = snapshot.count,
@@ -272,8 +297,37 @@ class PracticeViewModel(
             interrupted = snapshot.interrupted,
             speed = snapshot.speed,
             loop = snapshot.loop,
+            score = if (snapshot.phase == SessionPhase.PAUSED || snapshot.phase == SessionPhase.FINISHED) scoreKeeper.score() else null,
         )
         if (current.session != view) _state.update { it.copy(session = view) }
+    }
+
+    /**
+     * Compara cada pose nueva con el instructor en el instante en que se tomó el cuadro (no en
+     * el que terminó de procesarse: la detección tarda 30–100 ms). Solo mientras se baila con el
+     * cuerpo en cuadro; la entrada 5-6-7-8 no cuenta.
+     */
+    private fun compare(session: PracticeSession, snapshot: SessionSnapshot, canDance: Boolean, now: Long) {
+        if (snapshot.phase != SessionPhase.DANCING) {
+            if (_feedback.value != null) {
+                _feedback.value = null
+                smoother.reset()
+            }
+            return
+        }
+        val latest = _pose.value
+        if (latest != null && latest !== lastCompared && canDance) {
+            lastCompared = latest
+            val lessonTime = session.danceTimeAt(latest.timestampMs)
+            if (lessonTime != null) {
+                val angles = JointAngles.measure(latest.landmarks, latest.imageWidth.toFloat(), latest.imageHeight.toFloat())
+                comparer?.compare(angles, lessonTime, snapshot.speed)?.let { comparison ->
+                    scoreKeeper.add(comparison)
+                    smoother.update(comparison, now)
+                }
+            }
+        }
+        _feedback.value = smoother.matches(now)
     }
 
     private fun placeGhost(lesson: Lesson, lessonTimeMs: Long, now: Long) {
@@ -308,7 +362,8 @@ class PracticeViewModel(
             delegate = delegate,
             autoFallback = autoFallback,
         )
-        _state.update { it.copy(stats = stats) }
+        val lowLight = lowLightCheck.update(stats.sensorFps, now)
+        _state.update { it.copy(stats = stats, lowLight = lowLight) }
         if (ready && (lastLogMs < 0 || now - lastLogMs >= LOG_INTERVAL_MS)) {
             lastLogMs = now
             log(stats.toLogLine())

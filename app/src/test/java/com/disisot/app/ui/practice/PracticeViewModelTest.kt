@@ -16,6 +16,9 @@ import com.disisot.app.domain.practice.InferenceDelegate
 import com.disisot.app.domain.practice.PoseModel
 import com.disisot.app.domain.practice.SessionPhase
 import com.disisot.app.domain.practice.standingPose
+import com.disisot.app.domain.scoring.AngleGroup
+import com.disisot.app.domain.scoring.BodyAngle
+import com.disisot.app.domain.scoring.Match
 import com.disisot.app.pose.PoseDetector
 import com.disisot.app.testing.DirectoryAssetSource
 import com.disisot.app.testing.FakeLessonRepository
@@ -291,13 +294,24 @@ class PracticeViewModelTest {
 
     private fun userPose() = DetectedPose(standingPose(), imageWidth = 360, imageHeight = 640, timestampMs = now, inferenceMs = 20)
 
+    /** El usuario haciendo exactamente lo que hace el instructor en este momento de la lección. */
+    private fun PracticeViewModel.likeInstructor(): DetectedPose {
+        val frame = salsa.frameAt(snapshot.value?.lessonTimeMs ?: 0L)
+        // El video es 720 × 1280 y la cámara 360 × 640: misma proporción, mismas coordenadas.
+        return DetectedPose(frame.landmarks, imageWidth = 360, imageHeight = 640, timestampMs = now, inferenceMs = 20)
+    }
+
     /** Cámara y poses a 30 fps y pantalla a 60 Hz durante [durationMs]. */
-    private fun PracticeViewModel.dance(durationMs: Long, person: Boolean = true) {
+    private fun PracticeViewModel.dance(
+        durationMs: Long,
+        person: Boolean = true,
+        moves: PracticeViewModel.() -> DetectedPose = { userPose() },
+    ) {
         val end = now + durationMs
         while (now < end) {
             if (now % 33 == 0L) {
                 onFrameAnalyzed(durationMs = 7, width = 360, height = 640)
-                detector.emit(if (person) userPose() else null)
+                detector.emit(if (person) moves() else null)
             }
             if (now % 16 == 0L) onDisplayFrame()
             now++
@@ -305,10 +319,11 @@ class PracticeViewModelTest {
     }
 
     /** Encuadre estable (0.6 s) + 1 s quieto + entrada de 4 tiempos a 100 bpm (2.4 s). */
-    private fun PracticeViewModel.untilDancing() {
-        dance(1_700)
+    private fun PracticeViewModel.untilDancing(moves: PracticeViewModel.() -> DetectedPose = { userPose() }) {
+        dance(1_700, moves = moves)
         assertEquals(SessionPhase.COUNT_IN, state.value.session.phase)
-        dance(2_400)
+        assertNull("en la entrada no hay colores", feedback.value)
+        dance(2_400, moves = moves)
         assertEquals(SessionPhase.DANCING, state.value.session.phase)
     }
 
@@ -455,5 +470,79 @@ class PracticeViewModelTest {
         ViewModelProvider.create(store, viewModelFactory { initializer { newViewModel() } })[PracticeViewModel::class]
         store.clear()
         assertTrue(sound.closed)
+    }
+
+    // --- Fase 4: comparación, colores y puntaje ---
+
+    @Test
+    fun `bailar igual que el instructor pinta todo de verde y da casi cien`() {
+        val vm = sessionViewModel()
+        vm.untilDancing { likeInstructor() }
+        vm.dance(2_000) { likeInstructor() }
+        val matches = vm.feedback.value!!
+        assertTrue(matches.values.toString(), matches.values.all { it == Match.GOOD })
+
+        vm.dance(4 * 4_800L) { likeInstructor() }
+        assertEquals(SessionPhase.FINISHED, vm.state.value.session.phase)
+        val score = vm.state.value.session.score!!
+        assertTrue("$score", score.overall >= 95)
+        assertNull("sin colores fuera del baile", vm.feedback.value)
+    }
+
+    @Test
+    fun `con los brazos abajo los brazos se pintan de rosa y bajan el puntaje`() {
+        val vm = sessionViewModel()
+        vm.untilDancing()
+        vm.dance(2_000)
+        val matches = vm.feedback.value!!
+        assertEquals(Match.OFF, matches[BodyAngle.LEFT_ELBOW_ANGLE])
+        assertEquals(Match.OFF, matches[BodyAngle.RIGHT_ELBOW_ANGLE])
+        assertEquals(Match.GOOD, matches[BodyAngle.TORSO_TILT])
+
+        vm.togglePause()
+        val score = vm.state.value.session.score!!
+        // Hombros bien (el brazo baja pegado al cuerpo, como el instructor), codos mal: la mitad.
+        assertEquals(Match.GOOD, matches[BodyAngle.LEFT_SHOULDER_ANGLE])
+        assertTrue("$score", score.arms!! <= 55)
+        assertTrue("$score", score.posture!! > score.arms!!)
+        assertEquals(AngleGroup.ARMS, score.weakest)
+    }
+
+    @Test
+    fun `otra vez empieza el puntaje de cero`() {
+        val vm = sessionViewModel()
+        vm.untilDancing { likeInstructor() }
+        vm.dance(4 * 4_800L) { likeInstructor() }
+        assertEquals(SessionPhase.FINISHED, vm.state.value.session.phase)
+
+        vm.restart()
+        assertNull(vm.state.value.session.score)
+        vm.untilDancing()
+        vm.dance(2_000) // brazos abajo
+        vm.togglePause()
+        // Sin reiniciar, las 4 vueltas perfectas dejarían los brazos cerca de 95.
+        assertTrue("solo cuenta la práctica nueva", vm.state.value.session.score!!.arms!! <= 55)
+    }
+
+    @Test
+    fun `fuera del cuadro no suma al puntaje`() {
+        val vm = sessionViewModel()
+        vm.untilDancing { likeInstructor() }
+        vm.dance(1_000) { likeInstructor() }
+        // Sale del cuadro: en los 2 s de gracia no se compara nada.
+        vm.dance(2_000, person = false)
+        vm.dance(2_000) { likeInstructor() }
+        vm.togglePause()
+        assertTrue(vm.state.value.session.score!!.overall >= 95)
+    }
+
+    @Test
+    fun `con poca luz avisa y con luz se quita`() {
+        val vm = newViewModel()
+        detector.ready(PoseModel.FULL)
+        vm.run(durationMs = 4_000, cameraFps = 10, poseFps = 10)
+        assertTrue(vm.state.value.lowLight)
+        vm.run(durationMs = 5_000, cameraFps = 30, poseFps = 30)
+        assertFalse(vm.state.value.lowLight)
     }
 }

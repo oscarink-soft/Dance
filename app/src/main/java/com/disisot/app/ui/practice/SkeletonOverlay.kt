@@ -11,15 +11,23 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import com.disisot.app.domain.model.Bone
 import com.disisot.app.domain.model.PoseLandmark
 import com.disisot.app.domain.model.Skeleton
 import com.disisot.app.domain.practice.DetectedPose
 import com.disisot.app.domain.practice.ViewportMapper
+import com.disisot.app.domain.scoring.Match
+import com.disisot.app.domain.scoring.SegmentMatches
+import com.disisot.app.ui.theme.DanceTheme
 import kotlin.math.hypot
 
 /**
- * Esqueleto del usuario sobre la cámara. [pose] se lee al dibujar, así que un cuadro nuevo solo
- * vuelve a pintar el lienzo, sin recomponer la pantalla.
+ * Esqueleto del usuario sobre la cámara. [pose] y [feedback] se leen al dibujar, así que un
+ * cuadro nuevo solo vuelve a pintar el lienzo, sin recomponer la pantalla.
+ *
+ * Mientras se baila, cada segmento toma el color de su parecido con el instructor (verde,
+ * amarillo, rosa); lo que no se compara queda blanco. Los segmentos en rosa además se dibujan
+ * más gruesos, para distinguirlos aunque no se perciban bien los colores.
  */
 @Composable
 fun SkeletonOverlay(
@@ -28,12 +36,40 @@ fun SkeletonOverlay(
     outline: Color,
     mirrored: Boolean,
     modifier: Modifier = Modifier,
+    feedback: () -> SegmentMatches? = { null },
 ) {
+    val colors = DanceTheme.colors
+    val good = colors.feedbackGood
+    val close = colors.feedbackClose
+    val off = colors.feedbackOff
     Canvas(modifier) {
         val current = pose() ?: return@Canvas
-        drawDetectedPose(current, color, outline, mirrored)
+        val matches = feedback()
+        if (matches == null) {
+            drawDetectedPose(current, color, outline, mirrored)
+        } else {
+            drawDetectedPose(
+                pose = current,
+                color = NEUTRAL,
+                outline = outline,
+                mirrored = mirrored,
+                boneColor = { bone ->
+                    when (matches.forBone(bone)) {
+                        Match.GOOD -> good
+                        Match.CLOSE -> close
+                        Match.OFF -> off
+                        Match.UNKNOWN -> NEUTRAL
+                    }
+                },
+                boneWidth = { bone -> if (matches.forBone(bone) == Match.OFF) OFF_WIDTH else 1f },
+            )
+        }
     }
 }
+
+/** Segmentos sin comparar y cabeza mientras hay colores de comparación. */
+private val NEUTRAL = Color(0xE6FFFFFF)
+private const val OFF_WIDTH = 1.35f
 
 /**
  * Silueta del instructor: trazos anchos y opacos en una capa aparte que luego se vuelve
@@ -73,6 +109,8 @@ fun DrawScope.drawDetectedPose(
     outline: Color?,
     mirrored: Boolean,
     widthScale: Float = 1f,
+    boneColor: ((Bone) -> Color)? = null,
+    boneWidth: ((Bone) -> Float)? = null,
 ) {
     val mapper = ViewportMapper(pose.imageWidth, pose.imageHeight, size.width, size.height, mirrored)
     fun point(landmark: PoseLandmark): Offset {
@@ -92,13 +130,14 @@ fun DrawScope.drawDetectedPose(
 
     val bones = Skeleton.bones.filter { visible(it.from) && visible(it.to) }
     // Primero el contorno oscuro de todo el cuerpo, luego el color: así se ve sobre fondos claros.
+    fun width(bone: Bone) = stroke * (boneWidth?.invoke(bone) ?: 1f)
     if (outline != null) {
         for (bone in bones) {
-            drawLine(outline, point(bone.from), point(bone.to), strokeWidth = outlineStroke, cap = StrokeCap.Round)
+            drawLine(outline, point(bone.from), point(bone.to), strokeWidth = width(bone) + outlineStroke - stroke, cap = StrokeCap.Round)
         }
     }
     for (bone in bones) {
-        drawLine(color, point(bone.from), point(bone.to), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(boneColor?.invoke(bone) ?: color, point(bone.from), point(bone.to), strokeWidth = width(bone), cap = StrokeCap.Round)
     }
 
     // Cabeza: un aro (no un círculo lleno) para no tapar la cara.

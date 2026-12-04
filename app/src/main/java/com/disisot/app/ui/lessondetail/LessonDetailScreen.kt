@@ -285,6 +285,7 @@ private fun Tips() {
         R.string.tip_full_body,
         R.string.tip_phone_height,
         R.string.tip_cast,
+        R.string.tip_colors,
     )
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         tips.forEachIndexed { index, tip ->

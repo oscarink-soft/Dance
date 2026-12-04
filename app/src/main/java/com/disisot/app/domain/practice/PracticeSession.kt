@@ -106,6 +106,18 @@ class PracticeSession(
         waitForUser()
     }
 
+    /**
+     * Tiempo de la lección (dentro del ciclo) que sonaba en [timeMs], si en ese momento ya se
+     * estaba bailando (no en la entrada); null en otro caso. Sirve para comparar un cuadro de
+     * cámara con el instructor en el instante en que se tomó, no cuando terminó de procesarse.
+     */
+    fun danceTimeAt(timeMs: Long): Long? {
+        if (phase != SessionPhase.DANCING) return null
+        val elapsed = clock.position(timeMs)
+        if (elapsed < resumeElapsedMs) return null
+        return Math.floorMod(firstCountMs + elapsed, loopMs)
+    }
+
     /** Empieza de nuevo desde la primera vuelta. */
     fun restart() {
         resumeElapsedMs = 0L

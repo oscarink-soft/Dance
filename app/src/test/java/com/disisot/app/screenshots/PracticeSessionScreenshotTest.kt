@@ -206,7 +206,7 @@ class PracticeSessionScreenshotTest {
 
 /** En lugar del video: la figura del instructor sobre un fondo de estudio, espejada como el video. */
 @Composable
-private fun VideoStandIn(frame: PoseFrame, modifier: Modifier) {
+internal fun VideoStandIn(frame: PoseFrame, modifier: Modifier) {
     Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF5B6166), Color(0xFF3A3F43))))) {
         PoseFigure(
             frame = frame,
