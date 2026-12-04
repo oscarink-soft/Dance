@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- MediaPipe tasks-vision 1.3.0 exige minSdk 28 y la app admite desde la 26:
+         se queda en 1.2.3 a propósito (ver gradle/libs.versions.toml). -->
+    <issue id="GradleDependency">
+        <ignore regexp="tasks-vision" />
+    </issue>
+</lint>

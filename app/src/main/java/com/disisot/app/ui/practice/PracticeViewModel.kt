@@ -11,6 +11,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.disisot.app.audio.CountSound
 import com.disisot.app.camera.CameraListener
 import com.disisot.app.data.lesson.LessonRepository
+import com.disisot.app.domain.floor.Footwork
+import com.disisot.app.domain.floor.footworkBeat
 import com.disisot.app.domain.model.Lesson
 import com.disisot.app.domain.model.LocalizedText
 import com.disisot.app.domain.practice.DetectedPose
@@ -79,6 +81,9 @@ data class PracticeUiState(
     val stepCounts: Set<Int> = emptySet(),
     val video: ReferenceVideoInfo? = null,
     val videoVisible: Boolean = true,
+    /** Pasos vistos desde arriba; null si la lección no los trae. */
+    val footwork: Footwork? = null,
+    val floorVisible: Boolean = true,
     val session: SessionView = SessionView(),
     /** La cámara entrega pocos cuadros por falta de luz. */
     val lowLight: Boolean = false,
@@ -122,6 +127,10 @@ class PracticeViewModel(
     /** Color de cada segmento del esqueleto según su parecido con el instructor; null si no se baila. */
     private val _feedback = MutableStateFlow<SegmentMatches?>(null)
     val feedback: StateFlow<SegmentMatches?> = _feedback.asStateFlow()
+
+    /** Tiempo de la vista superior (tiempos desde el primer 1), en cada cuadro de pantalla. */
+    private val _floorBeat = MutableStateFlow(-1.0)
+    val floorBeat: StateFlow<Double> = _floorBeat.asStateFlow()
 
     /** Estado de la sesión en cada cuadro de pantalla, para sincronizar el video. */
     private val _snapshot = MutableStateFlow<SessionSnapshot?>(null)
@@ -182,6 +191,7 @@ class PracticeViewModel(
                         aspectRatio = loaded.video.aspectRatio,
                         sourceMirrored = loaded.video.mirrored,
                     ),
+                    footwork = loaded.floor?.let(::Footwork),
                 )
             }
             advance()
@@ -259,6 +269,8 @@ class PracticeViewModel(
 
     fun toggleVideo() = _state.update { it.copy(videoVisible = !it.videoVisible) }
 
+    fun toggleFloor() = _state.update { it.copy(floorVisible = !it.floorVisible) }
+
     /**
      * La pantalla dejó de verse (otra app, pantalla apagada): se detiene como si salieras del
      * cuadro y se olvida el encuadre, que ya no es válido sin cámara.
@@ -287,6 +299,7 @@ class PracticeViewModel(
         val snapshot = session.update(now, canDance)
         snapshot.cue?.let(countSound::play)
         _snapshot.value = snapshot
+        if (lesson.floor != null) _floorBeat.value = snapshot.footworkBeat(lesson.summary.bpm)
         placeGhost(lesson, snapshot.lessonTimeMs, now)
         compare(session, snapshot, canDance, now)
         val view = SessionView(

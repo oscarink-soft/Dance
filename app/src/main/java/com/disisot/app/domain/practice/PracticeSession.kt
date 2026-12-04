@@ -35,6 +35,8 @@ data class SessionSnapshot(
     val loop: Boolean,
     /** Número a decir en esta actualización (cruzó un tiempo), o null. */
     val cue: Int? = null,
+    /** Dónde empieza o retoma el baile (ms de lección desde el primer 1): siempre al inicio de un compás. */
+    val resumeElapsedMs: Long = 0L,
 )
 
 /**
@@ -168,6 +170,7 @@ class PracticeSession(
             speed = clock.speed,
             loop = loop,
             cue = cue,
+            resumeElapsedMs = resumeElapsedMs,
         )
     }
 

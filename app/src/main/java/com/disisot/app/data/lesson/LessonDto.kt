@@ -39,6 +39,7 @@ internal data class LessonDto(
     val source: SourceDto = SourceDto(),
     val fps: Int = 30,
     val frames: List<FrameDto>,
+    val floor: FloorDto? = null,
 )
 
 @Serializable
@@ -55,3 +56,14 @@ internal data class SourceDto(val kind: String = "unknown")
 /** Un cuadro: tiempo en ms y 33 puntos aplanados como [x, y, z, visibilidad, …] (132 valores). */
 @Serializable
 internal data class FrameDto(val t: Long, val p: List<Float>)
+
+/** Pasos vistos desde arriba (opcional). Posiciones como [x, y] en cm: x a la derecha de la persona, y hacia adelante. */
+@Serializable
+internal data class FloorDto(val start: FloorStartDto, val steps: List<FloorStepDto>)
+
+@Serializable
+internal data class FloorStartDto(val left: List<Float>, val right: List<Float>)
+
+/** Sin [to], el pie no se mueve: solo cambia el peso. */
+@Serializable
+internal data class FloorStepDto(val count: Int, val foot: String, val to: List<Float>? = null)

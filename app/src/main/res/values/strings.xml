@@ -44,6 +44,25 @@
     <string name="detail_count_body">Pisas en los tiempos marcados en color; en los demás haces una pausa.</string>
     <string name="detail_preview_label">Así se mueve el instructor</string>
     <string name="detail_preview_synthetic">Datos de ejemplo generados por computadora</string>
+    <!-- Vista desde arriba -->
+    <string name="floor_title">Vista desde arriba</string>
+    <string name="floor_caption">Arriba está la pantalla. Naranja: pie izquierdo. Relleno: el pie que lleva el peso.</string>
+    <string name="floor_screen">Pantalla</string>
+    <string name="floor_letter_left">I</string>
+    <string name="floor_letter_right">D</string>
+    <string name="floor_foot_left">Izquierdo</string>
+    <string name="floor_foot_right">Derecho</string>
+    <string name="floor_move_forward">adelante</string>
+    <string name="floor_move_back">atrás</string>
+    <string name="floor_move_left">a la izquierda</string>
+    <string name="floor_move_right">a la derecha</string>
+    <string name="floor_move_both">%1$s y %2$s</string>
+    <string name="floor_step_move">%1$s %2$s</string>
+    <string name="floor_step_home">%1$s vuelve a su lugar</string>
+    <string name="floor_step_weight">%1$s recibe el peso, sin moverse</string>
+    <string name="floor_step_small">%1$s se acomoda en su lugar</string>
+    <string name="floor_map_description">Vista desde arriba de los pasos. %1$s</string>
+    <string name="floor_box_description">Vista desde arriba de los pasos, sincronizada con la cuenta</string>
     <string name="detail_before_title">Antes de empezar</string>
     <string name="tip_distance">Aléjate de 2 a 3 metros del teléfono.</string>
     <string name="tip_full_body">Que se vea tu cuerpo completo, de la cabeza a los pies.</string>
@@ -51,7 +70,10 @@
     <string name="tip_cast">Para verte en grande, transmite la pantalla al televisor.</string>
     <string name="tip_colors">Mientras bailas, tu esqueleto se pinta de verde donde coincides con el instructor, amarillo donde estás cerca y rosa donde te alejas.</string>
     <string name="detail_error">No se pudo abrir la lección.</string>
-    <string name="count_bar_description">Cuenta de %1$d tiempos. Pasos en %2$s.</string>
+    <plurals name="count_bar_description">
+        <item quantity="one">Cuenta de %1$d tiempo. Pasos en %2$s.</item>
+        <item quantity="other">Cuenta de %1$d tiempos. Pasos en %2$s.</item>
+    </plurals>
     <string name="count_current_description">Tiempo %d</string>
 
     <!-- Permiso de cámara -->
@@ -114,6 +136,8 @@
     <string name="control_loop">En bucle</string>
     <string name="control_video">Video</string>
     <string name="control_video_description">Video del instructor</string>
+    <string name="control_floor">Pasos</string>
+    <string name="control_floor_description">Vista desde arriba de los pasos</string>
     <string name="controls_show_description">Mostrar los controles</string>
     <string name="video_box_description">Video del instructor, sincronizado con la cuenta</string>
     <string name="lesson_failed_body">Vuelve a la lista e inténtalo de nuevo.</string>

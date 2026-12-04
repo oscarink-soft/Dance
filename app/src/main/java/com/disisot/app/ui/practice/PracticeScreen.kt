@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -68,6 +69,8 @@ import com.disisot.app.domain.practice.SessionPhase
 import com.disisot.app.domain.practice.allowsDancing
 import com.disisot.app.domain.scoring.SegmentMatches
 import com.disisot.app.ui.components.BackTextButton
+import com.disisot.app.ui.components.FloorMap
+import com.disisot.app.ui.components.FloorMapDefaults
 import com.disisot.app.ui.components.Kicker
 import com.disisot.app.ui.components.PrimaryButton
 import com.disisot.app.ui.components.isWideLayout
@@ -105,6 +108,7 @@ private fun PracticeCameraRoute(lessonId: String, onBack: () -> Unit, modifier: 
     val pose = viewModel.pose.collectAsStateWithLifecycle()
     val ghost = viewModel.ghost.collectAsStateWithLifecycle()
     val feedback = viewModel.feedback.collectAsStateWithLifecycle()
+    val floorBeat = viewModel.floorBeat.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -154,6 +158,7 @@ private fun PracticeCameraRoute(lessonId: String, onBack: () -> Unit, modifier: 
             onSelectSpeed = viewModel::selectSpeed,
             onToggleLoop = viewModel::toggleLoop,
             onToggleVideo = viewModel::toggleVideo,
+            onToggleFloor = viewModel::toggleFloor,
             onRestart = viewModel::restart,
         )
     }
@@ -163,6 +168,7 @@ private fun PracticeCameraRoute(lessonId: String, onBack: () -> Unit, modifier: 
         pose = { pose.value },
         ghost = { ghost.value },
         feedback = { feedback.value },
+        floorBeat = { floorBeat.value },
         mirrored = mirrored,
         actions = actions,
         modifier = modifier,
@@ -205,6 +211,7 @@ class PracticeActions(
     val onSelectSpeed: (Float) -> Unit = {},
     val onToggleLoop: () -> Unit = {},
     val onToggleVideo: () -> Unit = {},
+    val onToggleFloor: () -> Unit = {},
     val onRestart: () -> Unit = {},
 )
 
@@ -215,6 +222,9 @@ class PracticeActions(
  *
  * Mientras bailas, los controles se ocultan tras [controlsTimeoutMs] para dejar ver los pies;
  * tocar la pantalla los muestra. null = no se ocultan.
+ *
+ * [floorBeat]: tiempo de la vista superior (ver [com.disisot.app.domain.floor.footworkBeat]); se
+ * lee al dibujar, en cada cuadro.
  */
 @Composable
 fun PracticeContent(
@@ -225,6 +235,7 @@ fun PracticeContent(
     actions: PracticeActions,
     modifier: Modifier = Modifier,
     feedback: () -> SegmentMatches? = { null },
+    floorBeat: () -> Double = { -1.0 },
     controlsTimeoutMs: Long? = CONTROLS_TIMEOUT_MS,
     camera: @Composable () -> Unit,
     referenceVideo: @Composable (Modifier) -> Unit,
@@ -349,12 +360,41 @@ fun PracticeContent(
             }
         }
 
+        // Pasos vistos desde arriba, arriba a la izquierda (enfrente del video). El panel de
+        // rendimiento usa el mismo lugar: mientras está abierto, el recuadro se oculta.
+        val footwork = state.footwork
+        val floorShown = footwork != null && state.floorVisible && !state.hudVisible
+        val floorSize = if (wide) minOf(maxHeight * 0.4f, 240.dp) else minOf(maxWidth * 0.34f, 180.dp)
+        if (floorShown && footwork != null) {
+            val shape = RoundedCornerShape(12.dp)
+            val floorDescriptionText = stringResource(R.string.floor_box_description)
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Start))
+                    .padding(top = 64.dp, start = Spacing.lg)
+                    .size(floorSize)
+                    .clip(shape)
+                    .background(Color.Black.copy(alpha = 0.55f), shape)
+                    .border(1.dp, Color.White.copy(alpha = 0.3f), shape)
+                    .semantics { contentDescription = floorDescriptionText },
+            ) {
+                FloorMap(
+                    footwork = footwork,
+                    beat = floorBeat,
+                    colors = FloorMapDefaults.onCamera(),
+                    large = large,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
         if (state.lowLight && !running && !state.hudVisible) {
             LowLightHint(
                 Modifier
                     .align(Alignment.TopStart)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Start))
-                    .padding(top = 64.dp, start = Spacing.lg)
+                    .padding(top = if (floorShown) 64.dp + floorSize + Spacing.sm else 64.dp, start = Spacing.lg)
                     .widthIn(max = minOf(maxWidth * 0.6f, 380.dp)),
             )
         }
@@ -454,6 +494,9 @@ private fun BottomPanel(
                 onSelectSpeed = { onTouched(); actions.onSelectSpeed(it) },
                 onToggleLoop = { onTouched(); actions.onToggleLoop() },
                 onToggleVideo = { onTouched(); actions.onToggleVideo() },
+                floorAvailable = state.footwork != null,
+                floorVisible = state.floorVisible,
+                onToggleFloor = { onTouched(); actions.onToggleFloor() },
                 large = large,
             )
         }

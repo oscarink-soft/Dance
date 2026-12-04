@@ -444,6 +444,33 @@ class PracticeViewModelTest {
     }
 
     @Test
+    fun `la vista superior viene de la leccion y se puede ocultar`() {
+        val vm = sessionViewModel()
+        val footwork = vm.state.value.footwork!!
+        assertEquals(listOf(1, 2, 3, 5, 6, 7), footwork.plan.steps.map { it.count })
+        assertTrue(vm.state.value.floorVisible)
+        vm.toggleFloor()
+        assertFalse(vm.state.value.floorVisible)
+        vm.toggleFloor()
+        assertTrue(vm.state.value.floorVisible)
+    }
+
+    @Test
+    fun `la vista superior espera en la salida y luego sigue la cuenta`() {
+        val vm = sessionViewModel()
+        vm.dance(500)
+        assertEquals(SessionPhase.WAITING, vm.state.value.session.phase)
+        // Pies en la posición de salida, con el paso del 1 como siguiente.
+        assertEquals(-1.0, vm.floorBeat.value, 1e-9)
+        assertEquals(1, vm.state.value.footwork!!.stateAt(vm.floorBeat.value).upcoming.count)
+
+        vm.untilDancing()
+        val start = vm.floorBeat.value
+        vm.dance(1_200) // dos tiempos a 100 bpm
+        assertEquals(2.0, vm.floorBeat.value - start, 0.05)
+    }
+
+    @Test
     fun `el video sigue el tiempo de la sesion`() {
         val vm = sessionViewModel()
         vm.untilDancing()

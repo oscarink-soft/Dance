@@ -1,9 +1,13 @@
 package com.disisot.app.data.lesson
 
+import com.disisot.app.domain.floor.FloorPoint
+import com.disisot.app.domain.floor.FloorStep
+import com.disisot.app.domain.floor.Foot
 import com.disisot.app.domain.model.LessonLevel
 import com.disisot.app.domain.model.PoseLandmark
 import com.disisot.app.testing.lessonJson
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -111,5 +115,58 @@ class LessonParserTest {
         assertEquals("Test step", summary.title.resolve(Locale.ENGLISH))
         assertEquals("Paso de prueba", summary.title.resolve(Locale.forLanguageTag("es-MX")))
         assertEquals("Paso de prueba", summary.title.resolve(Locale.FRENCH))
+    }
+
+    private fun floor(steps: String, start: String = "\"left\": [-8, 0], \"right\": [8, 0]") =
+        "\"floor\": {\"start\": {$start}, \"steps\": [$steps]},"
+
+    private val basicSteps = """
+        {"count": 3, "foot": "left", "to": [-8, 0]},
+        {"count": 1, "foot": "left", "to": [-8, 16]},
+        {"count": 2, "foot": "right"},
+        {"count": 5, "foot": "right", "to": [8, -16]},
+        {"count": 6, "foot": "left"},
+        {"count": 7, "foot": "right", "to": [8, 0]}
+    """
+
+    @Test
+    fun `lee los pasos vistos desde arriba en orden de la cuenta`() {
+        val plan = parser.parseLesson(lessonJson(extra = floor(basicSteps)), "f").floor!!
+
+        assertEquals(FloorPoint(-8f, 0f), plan.start.left)
+        assertEquals(FloorPoint(8f, 0f), plan.start.right)
+        assertEquals(listOf(1, 2, 3, 5, 6, 7), plan.steps.map { it.count })
+        assertEquals(FloorStep(1, Foot.LEFT, FloorPoint(-8f, 16f)), plan.steps[0])
+        // Sin "to": cambio de peso en el lugar.
+        assertEquals(FloorStep(2, Foot.RIGHT, null), plan.steps[1])
+        assertEquals(8, plan.countsPerCycle)
+    }
+
+    @Test
+    fun `los pasos vistos desde arriba son opcionales`() {
+        assertNull(parser.parseLesson(lessonJson(), "f").floor)
+    }
+
+    @Test
+    fun `rechaza pasos con datos invalidos`() {
+        fun message(steps: String, start: String = "\"left\": [-8, 0], \"right\": [8, 0]"): String =
+            assertThrows(LessonFormatException::class.java) {
+                parser.parseLesson(lessonJson(extra = floor(steps, start)), "f")
+            }.message!!
+
+        assertTrue(message("""{"count": 1, "foot": "izquierdo"}""").contains("left o right"))
+        assertTrue(message("""{"count": 9, "foot": "left"}""").contains("fuera de rango (1–8)"))
+        assertTrue(message("""{"count": 2, "foot": "left"}, {"count": 2, "foot": "right"}""").contains("tiempo 2 tiene dos pasos"))
+        assertTrue(message("""{"count": 1, "foot": "left", "to": [1, 2, 3]}""").contains("2 números"))
+        assertTrue(message("""{"count": 1, "foot": "left"}""", start = "\"left\": [-800, 0], \"right\": [8, 0]").contains("fuera de rango"))
+        assertTrue(message("").contains("al menos un paso"))
+    }
+
+    @Test
+    fun `rechaza pasos que no vuelven a su lugar al terminar la cuenta`() {
+        val error = assertThrows(LessonFormatException::class.java) {
+            parser.parseLesson(lessonJson(extra = floor("""{"count": 1, "foot": "left", "to": [-8, 16]}""")), "f")
+        }
+        assertTrue(error.message!!.contains("pie left queda en [-8, 16] y empezó en [-8, 0]"))
     }
 }

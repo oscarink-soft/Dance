@@ -58,6 +58,15 @@ Capturas de la Fase 4 (todas en [`docs/screenshots/fase-4/`](docs/screenshots/fa
 </p>
 <img src="docs/screenshots/fase-4/04-puntaje-final-tv.png" width="668" alt="Puntaje final en el televisor">
 
+La vista desde arriba, con el básico adelante y atrás: en el detalle de la lección, junto a la figura del instructor, y en un recuadro durante la práctica.
+
+<p>
+  <img src="docs/screenshots/fase-4/08-vista-superior-detalle.png" width="220" alt="Detalle con la vista desde arriba y los pasos en palabras">
+  <img src="docs/screenshots/fase-4/11-vista-superior-entrada.png" width="220" alt="Entrada: pies en la salida y el 1 marcado">
+  <img src="docs/screenshots/fase-4/12-vista-superior-bailando.png" width="220" alt="Bailando: el derecho atrás en el 5">
+</p>
+<img src="docs/screenshots/fase-4/10-vista-superior-detalle-tv.png" width="668" alt="Detalle en el televisor: de frente y desde arriba">
+
 ## Requisitos
 
 - JDK 17 o superior (probado con 21)
@@ -153,7 +162,19 @@ Cómo se compara:
 
 **Poca luz:** si la cámara entrega menos de 20 cuadros por segundo durante 3 s, aparece un aviso arriba a la izquierda mientras esperas; se quita cuando pasa de 24 durante 3 s. Con poca luz la cámara alarga la exposición y la detección se vuelve lenta e imprecisa.
 
-**Límite de la comparación en 2D:** los pasos hacia adelante y atrás (como el básico adelante-atrás) apenas cambian los ángulos vistos de frente. La comparación capta bien brazos, torso y pasos laterales, pero es menos exigente con la profundidad.
+**Límite de la comparación en 2D:** los pasos hacia adelante y atrás (como el básico adelante-atrás) apenas cambian los ángulos vistos de frente. La comparación capta bien brazos, torso y pasos laterales, pero es menos exigente con la profundidad. Para *entender* la profundidad está la vista desde arriba; la comparación y el puntaje siguen siendo de frente.
+
+### Vista desde arriba
+
+Un mapa del piso, como los diagramas de pasos de una academia. Arriba está la pantalla: tú miras hacia allá, así que tu pie izquierdo queda a la izquierda.
+
+- **Huellas**: el pie izquierdo en naranja y el derecho en blanco (en tinta oscura en el tema claro), con su letra *I* o *D*. Relleno = lleva el peso; solo contorno = está libre.
+- **Números**: cada lugar donde cae un pie tiene un contorno punteado con sus tiempos (*3·6* = ahí cae en el 3 y en el 6). El siguiente paso se resalta.
+- **Movimiento**: el pie viaja durante el tiempo anterior al suyo y cae justo en su número, igual que el instructor del video.
+- **En la práctica**: recuadro arriba a la izquierda, frente al video. Sigue la cuenta y la velocidad. Durante la entrada 5, 6, 7 muestra los pies en la salida con el 1 marcado, y en el 8 el pie empieza a viajar. En pausa vuelve a la salida. El botón *Pasos* lo oculta; mientras está abierto el panel de FPS, se oculta solo.
+- **En el detalle de la lección**: el mapa se mueve junto con la figura del instructor y debajo están los pasos en palabras (*Izquierdo adelante*, *Derecho recibe el peso, sin moverse*…). En el televisor, la figura y el mapa van lado a lado.
+
+Los pasos salen del campo `floor` de `lesson.json` (posiciones en centímetros; ver [formato](docs/formato-leccion.md#pasos-vistos-desde-arriba-floor)). Una lección sin `floor` simplemente no muestra la vista superior.
 
 ### La voz de la cuenta
 
@@ -215,6 +236,7 @@ Corre las pruebas unitarias y dibuja todas las pantallas con Robolectric para de
 - ángulos del cuerpo (signo con el espejo, partes que no se ven, inclinación del torso);
 - comparación con ventana de reacción (va detrás, va adelante, demasiado tarde, cruce del ciclo, ventana según la velocidad);
 - colores por segmento (umbrales, suavizado, olvido), puntaje (créditos, grupos, mínimo de mediciones, grupo más bajo) y aviso de poca luz;
+- vista desde arriba: posición de cada pie en cada tiempo y a medio paso, peso, paso siguiente, vuelta del 8 al 1, números agrupados (*3·6*), pasos en palabras, qué mostrar en la entrada y en pausa, lectura y validación de `floor` (el ciclo debe cerrar) y que cada paso vaya hacia el mismo lado que los tobillos del instructor;
 - ViewModels de lista, detalle, ajustes y modo espejo (con detector de pose y sonido simulados; la sesión usa la lección 1 real). En la práctica completa: bailar igual que el instructor da todo verde y 95 o más; con los brazos abajo, los codos salen en rosa y *Brazos* queda como el grupo más bajo; fuera de cuadro no suma; *Otra vez* reinicia el puntaje.
 
 La cámara, MediaPipe, la voz del teléfono y el reproductor de video no corren en la computadora: se prueban en el teléfono.
@@ -246,7 +268,7 @@ El formato completo está en [`docs/formato-leccion.md`](docs/formato-leccion.md
 
 ### Generar el JSON desde un video
 
-En la Fase 5 se agrega `tools/pose_extractor/`: un script de Python con MediaPipe que recibe el video de un instructor y genera `lesson.json`.
+En la Fase 5 se agrega `tools/pose_extractor/`: un script de Python con MediaPipe que recibe el video de un instructor y genera `lesson.json`, con una propuesta de los pasos vistos desde arriba (`floor`) para revisar.
 
 ### Lecciones de ejemplo (sintéticas)
 
@@ -269,6 +291,7 @@ app/src/main/java/com/disisot/app/
 │                        sesión (reloj, cuenta, pausas), silueta guía, sincronía del video,
 │                        aviso de poca luz
 ├── domain/scoring/      Ángulos del cuerpo, comparación con el instructor, colores y puntaje
+├── domain/floor/        Pasos vistos desde arriba: dónde está cada pie en cada instante
 ├── audio/               Voz de la cuenta (TextToSpeech → archivos → SoundPool) y clic
 ├── data/lesson/         DTO del JSON, LessonParser (valida), AssetLessonRepository
 ├── data/settings/       Preferencia de tema (DataStore)
@@ -276,12 +299,14 @@ app/src/main/java/com/disisot/app/
 ├── pose/                PoseDetector y su implementación con MediaPipe (GPU → CPU)
 └── ui/
     ├── theme/           Paleta "Mango y Caribe", tipografía, espaciado
-    ├── components/      CountBar (barra de 8 tiempos), PoseFigure, botones
+    ├── components/      CountBar (barra de 8 tiempos), PoseFigure, FloorMap (vista desde
+    │                    arriba) y los pasos en palabras, botones
     ├── navigation/      Navigation 3
     ├── lessons/         Lista de lecciones
-    ├── lessondetail/    Detalle con vista previa animada del instructor
+    ├── lessondetail/    Detalle con vista previa animada del instructor y vista desde arriba
     ├── practice/        Modo espejo: permiso, cámara, esqueleto con colores, silueta,
-    │                    cuenta, controles, video del instructor (Media3), puntaje,
+    │                    cuenta, controles, video del instructor (Media3), vista desde
+    │                    arriba, puntaje,
     │                    avisos, panel de FPS
     └── settings/        Tema claro / oscuro
 tools/synthetic/         Generador de lecciones de ejemplo

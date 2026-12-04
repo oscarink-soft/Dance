@@ -1,5 +1,10 @@
 package com.disisot.app.data.lesson
 
+import com.disisot.app.domain.floor.FeetPosition
+import com.disisot.app.domain.floor.FloorPlan
+import com.disisot.app.domain.floor.FloorPoint
+import com.disisot.app.domain.floor.FloorStep
+import com.disisot.app.domain.floor.Foot
 import com.disisot.app.domain.model.Landmark
 import com.disisot.app.domain.model.Lesson
 import com.disisot.app.domain.model.LessonLevel
@@ -10,6 +15,8 @@ import com.disisot.app.domain.model.PoseFrame
 import com.disisot.app.domain.model.PoseLandmark
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** El JSON de una lección no cumple el formato. El mensaje explica qué corregir. */
 class LessonFormatException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -72,8 +79,51 @@ class LessonParser {
             sourceKind = dto.source.kind,
             fps = dto.fps,
             frames = frames,
+            floor = dto.floor?.let { toFloorPlan(it, summary.countsPerCycle) },
         )
     }
+
+    private fun toFloorPlan(dto: FloorDto, countsPerCycle: Int): FloorPlan {
+        val start = FeetPosition(
+            left = floorPoint(dto.start.left, "floor.start.left"),
+            right = floorPoint(dto.start.right, "floor.start.right"),
+        )
+        if (dto.steps.isEmpty()) fail("floor.steps necesita al menos un paso")
+        val steps = dto.steps.mapIndexed { index, step ->
+            val where = "floor.steps[$index]"
+            if (step.count !in 1..countsPerCycle) fail("$where: count ${step.count} fuera de rango (1–$countsPerCycle)")
+            val foot = when (step.foot.lowercase()) {
+                "left" -> Foot.LEFT
+                "right" -> Foot.RIGHT
+                else -> fail("$where: foot \"${step.foot}\" no es válido (left o right)")
+            }
+            FloorStep(step.count, foot, step.to?.let { floorPoint(it, "$where.to") })
+        }.sortedBy { it.count }
+        steps.zipWithNext().firstOrNull { (a, b) -> a.count == b.count }?.let { (repeated, _) ->
+            fail("floor.steps: el tiempo ${repeated.count} tiene dos pasos")
+        }
+        // El ciclo se repite: al terminar, cada pie debe estar donde empezó.
+        var feet = start
+        steps.forEach { step -> step.to?.let { feet = feet.with(step.foot, it) } }
+        for (foot in Foot.entries) {
+            if (feet[foot].distanceTo(start[foot]) > FLOOR_CLOSE_CM) {
+                val name = if (foot == Foot.LEFT) "left" else "right"
+                fail(
+                    "floor: al terminar la cuenta el pie $name queda en ${format(feet[foot])} y empezó en " +
+                        "${format(start[foot])}; debe volver a su lugar para que el paso se repita",
+                )
+            }
+        }
+        return FloorPlan(start, steps, countsPerCycle)
+    }
+
+    private fun floorPoint(values: List<Float>, where: String): FloorPoint {
+        if (values.size != 2) fail("$where debe tener 2 números [x, y] en centímetros")
+        if (values.any { it.isNaN() || abs(it) > FLOOR_LIMIT_CM }) fail("$where está fuera de rango (±$FLOOR_LIMIT_CM cm)")
+        return FloorPoint(values[0], values[1])
+    }
+
+    private fun format(point: FloorPoint) = "[${point.x.roundToInt()}, ${point.y.roundToInt()}]"
 
     private inline fun <reified T> decode(text: String): T =
         try {
@@ -135,5 +185,11 @@ class LessonParser {
         const val VALUES_PER_LANDMARK = 4
         const val VALUES_PER_FRAME = PoseLandmark.COUNT * VALUES_PER_LANDMARK
         val BPM_RANGE = 40..240
+
+        /** Máximo alejamiento de una huella respecto al centro, en cm. */
+        const val FLOOR_LIMIT_CM = 300
+
+        /** Tolerancia para considerar que un pie volvió a su lugar, en cm. */
+        const val FLOOR_CLOSE_CM = 1f
     }
 }

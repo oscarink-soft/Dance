@@ -87,6 +87,13 @@ class LessonSpec:
     arms: str  # "waist" o "open"
     keys: list[Key] = field(default_factory=list)  # 8 poses, tiempos 1..8
     step_counts: tuple[int, ...] = (1, 2, 3, 5, 6, 7)
+    floor: dict | None = None  # pasos vistos desde arriba (ver docs/formato-leccion.md)
+
+
+# Vista superior: centímetros, x hacia la derecha de la persona, y hacia adelante.
+# La escala de la figura es de unos 0.19 cm por píxel del video (persona de ~1.70 m en ~900 px):
+# los tobillos están a 42 px del centro (8 cm), z = −0.12 equivale a 86 px (16 cm) y 70 px a 13 cm.
+FEET_START = {"left": [-8, 0], "right": [8, 0]}
 
 
 LESSONS = [
@@ -110,6 +117,17 @@ LESSONS = [
             Key(hip_shift=-8),                                                        # 7
             Key(hip_shift=-4),                                                        # 8 pausa
         ],
+        floor={
+            "start": FEET_START,
+            "steps": [
+                {"count": 1, "foot": "left", "to": [-8, 16]},
+                {"count": 2, "foot": "right"},
+                {"count": 3, "foot": "left", "to": [-8, 0]},
+                {"count": 5, "foot": "right", "to": [8, -16]},
+                {"count": 6, "foot": "left"},
+                {"count": 7, "foot": "right", "to": [8, 0]},
+            ],
+        },
     ),
     LessonSpec(
         id="salsa-basico-lateral",
@@ -131,6 +149,17 @@ LESSONS = [
             Key(hip_shift=-8),                                                              # 7
             Key(hip_shift=-4),                                                              # 8 pausa
         ],
+        floor={
+            "start": FEET_START,
+            "steps": [
+                {"count": 1, "foot": "left", "to": [-21, 0]},
+                {"count": 2, "foot": "right"},
+                {"count": 3, "foot": "left", "to": [-8, 0]},
+                {"count": 5, "foot": "right", "to": [21, 0]},
+                {"count": 6, "foot": "left"},
+                {"count": 7, "foot": "right", "to": [8, 0]},
+            ],
+        },
     ),
 ]
 
@@ -284,6 +313,7 @@ def lesson_json(spec: LessonSpec, frames: list[dict]) -> dict:
         "video": {"file": "video.mp4", "width": VIDEO_W, "height": VIDEO_H, "mirrored": False},
         "source": {"kind": "synthetic", "generator": "tools/synthetic/generate_synthetic_lessons.py"},
         "fps": FPS,
+        **({"floor": spec.floor} if spec.floor else {}),
         "frames": frames,
     }
 

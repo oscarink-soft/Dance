@@ -44,10 +44,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.disisot.app.R
+import com.disisot.app.domain.floor.Footwork
+import com.disisot.app.domain.floor.beatsSinceFirstCount
 import com.disisot.app.domain.model.Lesson
 import com.disisot.app.ui.components.AdaptiveBox
 import com.disisot.app.ui.components.BackTextButton
 import com.disisot.app.ui.components.CountBar
+import com.disisot.app.ui.components.FloorMap
+import com.disisot.app.ui.components.FloorMapDefaults
+import com.disisot.app.ui.components.FloorStepList
+import com.disisot.app.ui.components.floorDescription
 import com.disisot.app.ui.components.Kicker
 import com.disisot.app.ui.components.PoseFigure
 import com.disisot.app.ui.components.PrimaryButton
@@ -112,6 +118,7 @@ fun LessonDetailScreen(
                 is LessonDetailUiState.Content -> {
                     val lesson = state.lesson
                     val timeMs = previewClock(lesson, animatePreview, previewTimeMs)
+                    val footwork = remember(lesson) { lesson.floor?.let(::Footwork) }
                     if (wide) {
                         Row(
                             modifier = Modifier
@@ -119,16 +126,35 @@ fun LessonDetailScreen(
                                 .padding(start = margin, end = margin, bottom = Spacing.xl),
                             horizontalArrangement = Arrangement.spacedBy(Spacing.xxxl),
                         ) {
-                            InstructorPreview(
-                                lesson = lesson,
-                                timeMs = timeMs,
+                            // De frente y desde arriba, lado a lado.
+                            Row(
                                 modifier = Modifier
-                                    .weight(0.8f)
+                                    .weight(if (footwork != null) 1.1f else 0.8f)
                                     .fillMaxHeight(),
-                            )
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+                            ) {
+                                InstructorPreview(
+                                    lesson = lesson,
+                                    timeMs = timeMs,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                )
+                                if (footwork != null) {
+                                    FloorCard(
+                                        lesson = lesson,
+                                        footwork = footwork,
+                                        timeMs = timeMs,
+                                        fillHeight = true,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
+                                    )
+                                }
+                            }
                             Column(
                                 Modifier
-                                    .weight(1.2f)
+                                    .weight(if (footwork != null) 1f else 1.2f)
                                     .fillMaxHeight(),
                             ) {
                                 Column(
@@ -136,7 +162,7 @@ fun LessonDetailScreen(
                                         .weight(1f)
                                         .verticalScroll(rememberScrollState()),
                                 ) {
-                                    DetailText(lesson, state.position, timeMs)
+                                    DetailText(lesson, state.position, timeMs, footwork)
                                 }
                                 PrimaryButton(
                                     text = stringResource(R.string.action_practice),
@@ -164,6 +190,12 @@ fun LessonDetailScreen(
                                     .fillMaxWidth()
                                     .height(380.dp),
                             )
+                            if (footwork != null) {
+                                Spacer(Modifier.height(Spacing.xl))
+                                FloorCard(lesson, footwork, timeMs, fillHeight = false, modifier = Modifier.fillMaxWidth())
+                                Spacer(Modifier.height(Spacing.lg))
+                                FloorStepList(footwork, activeCount = lesson.countAt(timeMs))
+                            }
                             Spacer(Modifier.height(Spacing.xl))
                             DetailBody(lesson, timeMs)
                             Spacer(Modifier.height(Spacing.xl))
@@ -196,10 +228,57 @@ private fun previewClock(lesson: Lesson, animate: Boolean, fixedTimeMs: Long): L
 }
 
 @Composable
-private fun DetailText(lesson: Lesson, position: Int, timeMs: Long) {
+private fun DetailText(lesson: Lesson, position: Int, timeMs: Long, footwork: Footwork?) {
     DetailHeader(lesson, position)
+    if (footwork != null) {
+        Spacer(Modifier.height(Spacing.xl))
+        FloorStepList(footwork, activeCount = lesson.countAt(timeMs))
+    }
     Spacer(Modifier.height(Spacing.xl))
     DetailBody(lesson, timeMs)
+}
+
+/**
+ * Los pasos vistos desde arriba, al mismo tiempo que la figura del instructor. La vista de frente
+ * casi no deja ver si el pie va adelante o atrás; esta sí. [fillHeight]: el mapa ocupa el alto
+ * disponible (pantallas anchas); si no, mide 280 dp.
+ */
+@Composable
+private fun FloorCard(lesson: Lesson, footwork: Footwork, timeMs: Long, fillHeight: Boolean, modifier: Modifier = Modifier) {
+    val beat = beatsSinceFirstCount(timeMs - lesson.firstCountMs, lesson.summary.bpm)
+    val description = floorDescription(footwork)
+    Column(
+        modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        FloorMap(
+            footwork = footwork,
+            beat = { beat },
+            colors = FloorMapDefaults.onSurface(),
+            large = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (fillHeight) Modifier.weight(1f) else Modifier.height(280.dp))
+                .semantics { contentDescription = description },
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.xs, bottom = Spacing.lg),
+        ) {
+            Text(
+                text = stringResource(R.string.floor_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = stringResource(R.string.floor_caption),
+                style = MaterialTheme.typography.bodySmall,
+                color = DanceTheme.colors.muted,
+            )
+        }
+    }
 }
 
 @Composable

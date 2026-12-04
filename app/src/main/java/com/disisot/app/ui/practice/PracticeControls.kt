@@ -38,7 +38,7 @@ val PracticeSpeeds = listOf(0.5f, 0.75f, 1f)
 fun formatSpeed(speed: Float): String = DecimalFormat("0.##").format(speed)
 
 /**
- * Controles de la práctica: pausa, velocidad, bucle y video. Solo texto, sin íconos: se leen a
+ * Controles de la práctica: pausa, velocidad, bucle, video y vista desde arriba (pasos). Solo texto, sin íconos: se leen a
  * distancia y no necesitan aprendizaje. Cada uno mide al menos 48 dp (56 dp en pantallas grandes).
  */
 @Composable
@@ -51,6 +51,9 @@ fun PracticeControls(
     onToggleLoop: () -> Unit,
     onToggleVideo: () -> Unit,
     large: Boolean,
+    floorAvailable: Boolean,
+    floorVisible: Boolean,
+    onToggleFloor: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val gap = if (large) 12.dp else 8.dp
@@ -100,6 +103,17 @@ fun PracticeControls(
                 modifier = Modifier
                     .semantics { contentDescription = description }
                     .toggleable(value = videoVisible, role = Role.Switch, onValueChange = { onToggleVideo() }),
+            )
+        }
+        if (floorAvailable) {
+            val description = stringResource(R.string.control_floor_description)
+            ControlChip(
+                text = stringResource(R.string.control_floor),
+                selected = floorVisible,
+                large = large,
+                modifier = Modifier
+                    .semantics { contentDescription = description }
+                    .toggleable(value = floorVisible, role = Role.Switch, onValueChange = { onToggleFloor() }),
             )
         }
     }

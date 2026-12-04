@@ -51,6 +51,7 @@ Cada lección vive en `app/src/main/assets/lessons/<carpeta>/` y tiene dos archi
 | `source.kind` | no | `synthetic` (generado) o `mediapipe` (extraído de video). |
 | `fps` | no | Cuadros por segundo de la secuencia. |
 | `frames` | sí | Lista de cuadros, con `t` estrictamente creciente. |
+| `floor` | no | Pasos vistos desde arriba (ver abajo). Sin este campo, la lección no muestra la vista superior. |
 
 ## Cada cuadro
 
@@ -72,8 +73,33 @@ Convenciones:
 - **Izquierda y derecha son las de la persona.** Si el instructor mira a la cámara, su lado izquierdo aparece a la derecha de la imagen.
 - **Las coordenadas nunca van espejadas.** La app espeja al dibujar, en modo espejo.
 
+## Pasos vistos desde arriba (`floor`)
+
+La vista de frente casi no deja ver si un pie va hacia adelante o hacia atrás. Por eso cada lección puede traer un mapa del piso, que la app dibuja en el detalle de la lección y en un recuadro durante la práctica.
+
+```json
+"floor": {
+  "start": { "left": [-8, 0], "right": [8, 0] },
+  "steps": [
+    { "count": 1, "foot": "left", "to": [-8, 16] },
+    { "count": 2, "foot": "right" },
+    { "count": 3, "foot": "left", "to": [-8, 0] },
+    { "count": 5, "foot": "right", "to": [8, -16] },
+    { "count": 6, "foot": "left" },
+    { "count": 7, "foot": "right", "to": [8, 0] }
+  ]
+}
+```
+
+- Las posiciones son `[x, y]` en **centímetros**, del centro de cada pie: **x** crece hacia la **derecha de la persona** e **y** hacia **adelante**, es decir, hacia la cámara.
+- `start`: dónde están los pies antes del primer paso.
+- `steps`: en el tiempo `count`, el pie `foot` (`left` o `right`) llega a `to` y recibe el peso. Sin `to`, el pie no se mueve: solo cambia el peso (como el 2 y el 6 del básico).
+- Como mucho un paso por tiempo. Los tiempos sin paso son pausas.
+- Al terminar la cuenta, cada pie debe volver a su posición de `start` (con 1 cm de tolerancia), para que el paso se repita sin saltos.
+- En la app, el pie viaja durante el tiempo anterior al suyo y cae justo en su número, igual que en el video.
+
 ## Validación
 
-Al cargar, la app comprueba la versión, el rango de `bpm`, que cada cuadro tenga 132 valores y que los tiempos avancen. Si algo falla, la lección no aparece en la lista y al final se muestra la carpeta y el motivo.
+Al cargar, la app comprueba la versión, el rango de `bpm`, que cada cuadro tenga 132 valores, que los tiempos avancen y, si hay `floor`, que sus pasos sean válidos y cierren el ciclo. Si algo falla, la lección no aparece en la lista y al final se muestra la carpeta y el motivo.
 
 Los campos desconocidos se ignoran, así que el formato puede crecer sin romper versiones anteriores de la app.

@@ -1,5 +1,6 @@
 package com.disisot.app.domain.model
 
+import com.disisot.app.domain.floor.FloorPlan
 import java.util.Locale
 
 /** Texto con traducciones por idioma ("es", "en", …). */
@@ -58,6 +59,8 @@ data class Lesson(
     val sourceKind: String,
     val fps: Int,
     val frames: List<PoseFrame>,
+    /** Pasos vistos desde arriba; null si la lección no los trae. */
+    val floor: FloorPlan? = null,
 ) {
     val id: String get() = summary.id
     val durationMs: Long get() = frames.last().timeMs
