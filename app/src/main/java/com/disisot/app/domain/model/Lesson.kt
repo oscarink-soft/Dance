@@ -62,10 +62,13 @@ data class Lesson(
     val id: String get() = summary.id
     val durationMs: Long get() = frames.last().timeMs
 
+    /** Duración de una vuelta: del primer cuadro hasta que se repite (último cuadro + un intervalo). */
+    val loopDurationMs: Long get() = durationMs + frameIntervalMs
+
     /** Pose más cercana (anterior o igual) al tiempo dado; ciclo en bucle. */
     fun frameAt(timeMs: Long): PoseFrame {
-        val loop = durationMs + frameIntervalMs
-        val t = ((timeMs % loop) + loop) % loop
+        val loop = loopDurationMs
+        val t = Math.floorMod(timeMs, loop)
         var low = 0
         var high = frames.lastIndex
         while (low < high) {
