@@ -15,7 +15,7 @@ App Android para aprender a bailar frente a la cámara frontal, usada como el es
 | 2 | Cámara frontal espejada, detección de pose y esqueleto del usuario | Aprobada |
 | 3 | Silueta guía sincronizada, velocidad, bucle y conteo | Aprobada |
 | 4 | Comparación de poses, colores por segmento, puntaje y vista desde arriba | Aprobada |
-| 5 | Script de extracción de poses desde video | Lista para revisión |
+| 5 | Script de extracción de poses desde video | Aprobada |
 
 Capturas de la Fase 1 (generadas con Roborazzi; todas en [`docs/screenshots/fase-1/`](docs/screenshots/fase-1/)):
 
