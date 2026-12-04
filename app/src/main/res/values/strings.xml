@@ -53,9 +53,6 @@
     <string name="count_bar_description">Cuenta de %1$d tiempos. Pasos en %2$s.</string>
     <string name="count_current_description">Tiempo %d</string>
 
-    <!-- Práctica (se completa en la Fase 2) -->
-    <string name="practice_title">Modo espejo</string>
-
     <!-- Permiso de cámara -->
     <string name="camera_permission_kicker">Antes de empezar</string>
     <string name="camera_permission_title">Necesitamos tu cámara</string>
@@ -79,6 +76,47 @@
     <string name="framing_move_closer_body">Te vemos muy lejos. A 2 o 3 metros es ideal.</string>
     <string name="framing_ok_title">Listo</string>
     <string name="framing_ok_body">Te vemos de la cabeza a los pies.</string>
+
+    <!-- Sesión de práctica -->
+    <string-array name="count_words">
+        <item>uno</item>
+        <item>dos</item>
+        <item>tres</item>
+        <item>cuatro</item>
+        <item>cinco</item>
+        <item>seis</item>
+        <item>siete</item>
+        <item>ocho</item>
+    </string-array>
+    <!-- Voz del teléfono para la cuenta; si no existe, se usa cualquier español. -->
+    <string name="count_voice_locale" translatable="false">es-MX</string>
+    <string name="session_get_ready">Prepárate</string>
+    <string name="session_rest">Pausa</string>
+    <string name="session_lap">Vuelta %1$d de %2$d</string>
+    <string name="session_lap_loop">Vuelta %d · en bucle</string>
+    <string name="session_ready_body">Quédate así: empezamos con la cuenta 5, 6, 7, 8.</string>
+    <string name="session_resume_title">Vuelve al cuadro</string>
+    <string name="session_resume_ready_body">Seguimos desde el 1 del compás.</string>
+    <string name="session_paused_title">En pausa</string>
+    <string name="session_paused_body">Toca Seguir y colócate frente a la cámara: empezamos con la cuenta.</string>
+    <string name="session_finished_kicker">Práctica terminada</string>
+    <plurals name="session_finished_title">
+        <item quantity="one">Completaste %d vuelta</item>
+        <item quantity="other">Completaste %d vueltas</item>
+    </plurals>
+    <string name="session_finished_body">A %1$s de velocidad. Repite hasta que el paso salga sin mirar la silueta.</string>
+    <string name="session_again">Otra vez</string>
+    <string name="session_back">Volver a la lección</string>
+    <string name="control_pause">Pausar</string>
+    <string name="control_resume">Seguir</string>
+    <string name="control_speed_value">%s×</string>
+    <string name="control_speed_description">Velocidad %s</string>
+    <string name="control_loop">En bucle</string>
+    <string name="control_video">Video</string>
+    <string name="control_video_description">Video del instructor</string>
+    <string name="controls_show_description">Mostrar los controles</string>
+    <string name="video_box_description">Video del instructor, sincronizado con la cuenta</string>
+    <string name="lesson_failed_body">Vuelve a la lista e inténtalo de nuevo.</string>
 
     <!-- Panel de rendimiento -->
     <string name="hud_toggle">FPS</string>

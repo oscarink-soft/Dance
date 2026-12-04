@@ -116,9 +116,12 @@ class GhostAligner(
     }
 
     private companion object {
-        /** Sin usuario: cadera algo debajo del centro y torso del 22 % del alto (persona a 2–3 m). */
-        const val DEFAULT_HIP_Y = 0.56f
-        const val DEFAULT_TORSO = 0.22f
+        /**
+         * Sin usuario: una persona a 2–3 m, con el cuerpo en ~65 % del alto y centrado; deja
+         * margen arriba y abajo para indicar dónde pararse sin tocar los bordes.
+         */
+        const val DEFAULT_HIP_Y = 0.49f
+        const val DEFAULT_TORSO = 0.19f
     }
 }
 

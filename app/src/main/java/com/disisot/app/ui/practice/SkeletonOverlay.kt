@@ -5,7 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
@@ -33,9 +35,45 @@ fun SkeletonOverlay(
     }
 }
 
+/**
+ * Silueta del instructor: trazos anchos y opacos en una capa aparte que luego se vuelve
+ * translúcida entera. Así las uniones no se ven más claras donde se cruzan los trazos.
+ * Se dibuja debajo del esqueleto del usuario.
+ */
+@Composable
+fun GhostOverlay(
+    ghost: () -> DetectedPose?,
+    color: Color,
+    mirrored: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(
+        modifier.graphicsLayer {
+            alpha = color.alpha
+            compositingStrategy = CompositingStrategy.Offscreen
+        },
+    ) {
+        val current = ghost() ?: return@Canvas
+        drawDetectedPose(current, color.copy(alpha = 1f), outline = null, mirrored = mirrored, widthScale = GHOST_WIDTH)
+    }
+}
+
 private const val MIN_VISIBILITY = 0.5f
 
-fun DrawScope.drawDetectedPose(pose: DetectedPose, color: Color, outline: Color, mirrored: Boolean) {
+/** La silueta es más ancha que el esqueleto: se lee como un cuerpo, no como líneas. */
+private const val GHOST_WIDTH = 2.6f
+
+/**
+ * Dibuja una pose con el mismo recorte y espejo que la vista previa. [outline]: contorno oscuro
+ * para leer el trazo sobre fondos claros (null = sin contorno). [widthScale] engrosa el trazo.
+ */
+fun DrawScope.drawDetectedPose(
+    pose: DetectedPose,
+    color: Color,
+    outline: Color?,
+    mirrored: Boolean,
+    widthScale: Float = 1f,
+) {
     val mapper = ViewportMapper(pose.imageWidth, pose.imageHeight, size.width, size.height, mirrored)
     fun point(landmark: PoseLandmark): Offset {
         val l = pose[landmark]
@@ -49,13 +87,15 @@ fun DrawScope.drawDetectedPose(pose: DetectedPose, color: Color, outline: Color,
         point(PoseLandmark.LEFT_SHOULDER).x - point(PoseLandmark.RIGHT_SHOULDER).x,
         point(PoseLandmark.LEFT_SHOULDER).y - point(PoseLandmark.RIGHT_SHOULDER).y,
     )
-    val stroke = (shoulders * 0.09f).coerceIn(4.dp.toPx(), 14.dp.toPx())
+    val stroke = (shoulders * 0.09f).coerceIn(4.dp.toPx(), 14.dp.toPx()) * widthScale
     val outlineStroke = stroke + 3.dp.toPx()
 
     val bones = Skeleton.bones.filter { visible(it.from) && visible(it.to) }
     // Primero el contorno oscuro de todo el cuerpo, luego el color: así se ve sobre fondos claros.
-    for (bone in bones) {
-        drawLine(outline, point(bone.from), point(bone.to), strokeWidth = outlineStroke, cap = StrokeCap.Round)
+    if (outline != null) {
+        for (bone in bones) {
+            drawLine(outline, point(bone.from), point(bone.to), strokeWidth = outlineStroke, cap = StrokeCap.Round)
+        }
     }
     for (bone in bones) {
         drawLine(color, point(bone.from), point(bone.to), strokeWidth = stroke, cap = StrokeCap.Round)
@@ -67,9 +107,9 @@ fun DrawScope.drawDetectedPose(pose: DetectedPose, color: Color, outline: Color,
         val rightEar = point(PoseLandmark.RIGHT_EAR)
         val nose = point(PoseLandmark.NOSE)
         val center = Offset((leftEar.x + rightEar.x + nose.x) / 3f, (leftEar.y + rightEar.y + nose.y) / 3f)
-        val radius = (hypot(leftEar.x - rightEar.x, leftEar.y - rightEar.y) * 0.75f).coerceAtLeast(stroke * 2f)
         val ring = stroke * 0.6f
-        drawCircle(outline, radius = radius, center = center, style = Stroke(ring + 3.dp.toPx()))
+        val radius = (hypot(leftEar.x - rightEar.x, leftEar.y - rightEar.y) * 0.75f).coerceAtLeast(stroke * 2f / widthScale)
+        if (outline != null) drawCircle(outline, radius = radius, center = center, style = Stroke(ring + 3.dp.toPx()))
         drawCircle(color, radius = radius, center = center, style = Stroke(ring))
     }
 }

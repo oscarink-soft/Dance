@@ -2,6 +2,8 @@ package com.disisot.app
 
 import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
+import com.disisot.app.audio.CountSound
+import com.disisot.app.audio.CountVoice
 import com.disisot.app.data.lesson.AndroidAssetSource
 import com.disisot.app.data.lesson.AssetLessonRepository
 import com.disisot.app.data.lesson.LessonRepository
@@ -26,4 +28,7 @@ class AppContainer(context: Context) {
 
     /** Un detector nuevo por sesión de práctica: carga el modelo y libera la GPU al cerrarse. */
     fun createPoseDetector(): PoseDetector = MediaPipePoseDetector(appContext)
+
+    /** La voz de la cuenta (o el clic si no hay voz en español). Se libera al cerrar la práctica. */
+    fun createCountSound(): CountSound = CountVoice(appContext)
 }

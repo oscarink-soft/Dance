@@ -156,12 +156,31 @@ class PracticeSessionTest {
 
         cues.clear()
         s.advance(1_000)
-        assertEquals(SessionPhase.COUNT_IN, s.update(now, true).phase)
+        val countIn = s.update(now, true)
+        assertEquals(SessionPhase.COUNT_IN, countIn.phase)
+        assertFalse("al volver a contar ya no está interrumpida", countIn.interrupted)
         val one = s.advance(2_400)
         assertEquals(SessionPhase.DANCING, one.phase)
         assertEquals(1, one.count)
         assertEquals(1, one.lap)
         assertEquals(listOf(5, 6, 7, 8, 1), cues)
+    }
+
+    @Test
+    fun `pasar a segundo plano interrumpe al instante y retoma desde el compas`() {
+        val s = session()
+        s.startDancing()
+        s.advance(4_800 + 1_500) // vuelta 2, tiempo 3
+        s.interrupt(now)
+        val waiting = s.update(now, inFrame = true)
+        assertEquals(SessionPhase.WAITING, waiting.phase)
+        assertTrue(waiting.interrupted)
+        assertEquals(4_800L, waiting.elapsedMs)
+
+        // Interrumpir cuando no corre no cambia nada.
+        s.togglePause(now)
+        s.interrupt(now)
+        assertEquals(SessionPhase.PAUSED, s.update(now, inFrame = true).phase)
     }
 
     @Test

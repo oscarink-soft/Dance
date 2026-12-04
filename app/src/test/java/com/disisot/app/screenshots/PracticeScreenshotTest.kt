@@ -26,6 +26,7 @@ import com.disisot.app.testing.MAIN_ASSETS
 import com.disisot.app.ui.practice.CameraPermissionScreen
 import com.disisot.app.ui.practice.CameraStatus
 import com.disisot.app.ui.practice.DetectorStatus
+import com.disisot.app.ui.practice.PracticeActions
 import com.disisot.app.ui.practice.PracticeContent
 import com.disisot.app.ui.practice.PracticeUiState
 import com.disisot.app.ui.theme.DanceTheme
@@ -91,17 +92,16 @@ class PracticeScreenshotTest {
         compose.onRoot().captureRoboImage("$OUTPUT/$name.png")
     }
 
+    /** Fase 2: solo el espejo, sin lección cargada (sin silueta, video ni controles de sesión). */
     @Composable
     private fun Mirror(state: PracticeUiState, pose: DetectedPose?, imageWidth: Int, imageHeight: Int) = PracticeContent(
         state = state,
         pose = { pose },
+        ghost = { null },
         mirrored = true,
-        onBack = {},
-        onToggleHud = {},
-        onSelectModel = {},
-        onSelectDelegate = {},
-        onViewportChanged = { _, _ -> },
+        actions = PracticeActions(),
         camera = { SimulatedCamera(pose, imageWidth, imageHeight) },
+        referenceVideo = {},
     )
 
     @Test
@@ -166,7 +166,7 @@ class PracticeScreenshotTest {
  * que la vista previa real, y un maniquí con la pose dada.
  */
 @Composable
-private fun SimulatedCamera(pose: DetectedPose?, imageWidth: Int, imageHeight: Int) {
+internal fun SimulatedCamera(pose: DetectedPose?, imageWidth: Int, imageHeight: Int) {
     Canvas(Modifier.fillMaxSize()) {
         val map = ViewportMapper(imageWidth, imageHeight, size.width, size.height, mirrored = true)
         fun at(x: Float, y: Float) = map.toView(x, y).let { Offset(it.x, it.y) }

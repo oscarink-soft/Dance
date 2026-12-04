@@ -89,8 +89,8 @@ class GhostAlignerTest {
         val ghost = GhostAligner(reference).place(instructorFrame, 360, 640, 0)
         val (gx, gy) = midHip(ghost.landmarks, 360f, 640f)
         assertEquals(180f, gx, 0.5f)
-        assertEquals(640f * 0.56f, gy, 0.5f)
-        assertEquals(640f * 0.22f, torsoLength(ghost.landmarks, 360f, 640f), 0.5f)
+        assertEquals(640f * 0.49f, gy, 0.5f)
+        assertEquals(640f * 0.19f, torsoLength(ghost.landmarks, 360f, 640f), 0.5f)
     }
 
     @Test

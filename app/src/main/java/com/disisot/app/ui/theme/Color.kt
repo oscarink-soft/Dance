@@ -31,7 +31,7 @@ internal object MangoPalette {
     val FeedbackGood = Color(0xFF1FB58F)
     val FeedbackClose = Color(0xFFFFC233)
     val FeedbackOff = Color(0xFFF0447A)
-    val Ghost = Color(0xB3FFFFFF)
+    val Ghost = Color(0x80FFFFFF) // la transparencia se aplica a toda la silueta
     val Outline = Color(0x99000000)
 }
 

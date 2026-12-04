@@ -5,22 +5,31 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.disisot.app.audio.CountSound
 import com.disisot.app.data.lesson.LessonCatalog
+import com.disisot.app.data.lesson.AssetLessonRepository
 import com.disisot.app.data.lesson.LessonParser
+import com.disisot.app.domain.model.PoseLandmark
 import com.disisot.app.domain.practice.DetectedPose
 import com.disisot.app.domain.practice.FramingStatus
 import com.disisot.app.domain.practice.InferenceDelegate
 import com.disisot.app.domain.practice.PoseModel
+import com.disisot.app.domain.practice.SessionPhase
 import com.disisot.app.domain.practice.standingPose
 import com.disisot.app.pose.PoseDetector
+import com.disisot.app.testing.DirectoryAssetSource
 import com.disisot.app.testing.FakeLessonRepository
+import com.disisot.app.testing.MAIN_ASSETS
 import com.disisot.app.testing.MainDispatcherRule
 import com.disisot.app.testing.lessonJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -54,12 +63,22 @@ class PracticeViewModelTest {
         fun emit(pose: DetectedPose?) = current!!.onResult(pose)
     }
 
+    private class FakeCountSound : CountSound {
+        var prepared = false
+        val played = mutableListOf<Int>()
+        var closed = false
+        override fun prepare() { prepared = true }
+        override fun play(count: Int) { played += count }
+        override fun close() { closed = true }
+    }
+
     private val lesson = LessonParser().parseLesson(lessonJson(id = "uno"), "lessons/uno")
     private val repository = FakeLessonRepository(
         catalogResult = Result.success(LessonCatalog(listOf(lesson.summary))),
         lessons = mapOf("uno" to lesson),
     )
     private val detector = FakePoseDetector()
+    private val sound = FakeCountSound()
     private val logs = mutableListOf<String>()
     private var now = 0L
     private val frame = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
@@ -68,6 +87,7 @@ class PracticeViewModelTest {
         lessonId = "uno",
         repository = repository,
         detector = detector,
+        countSound = sound,
         clock = { now },
         log = { logs += it },
     )
@@ -251,5 +271,189 @@ class PracticeViewModelTest {
         store.clear()
         assertTrue(detector.closed)
         assertEquals(null, detector.current)
+    }
+    // --- Sesión: cuenta, voz, silueta y controles (con la lección real 1, a 100 bpm) ---
+
+    private val salsa = runBlocking {
+        AssetLessonRepository(DirectoryAssetSource(MAIN_ASSETS)).lesson("salsa-basico-adelante-atras")
+    }
+
+    private fun sessionViewModel(): PracticeViewModel {
+        val repository = FakeLessonRepository(
+            catalogResult = Result.success(LessonCatalog(listOf(salsa.summary))),
+            lessons = mapOf(salsa.id to salsa),
+        )
+        return PracticeViewModel(salsa.id, repository, detector, sound, clock = { now }, log = {}).also {
+            it.onCameraRunning()
+            detector.ready(PoseModel.FULL)
+        }
+    }
+
+    private fun userPose() = DetectedPose(standingPose(), imageWidth = 360, imageHeight = 640, timestampMs = now, inferenceMs = 20)
+
+    /** Cámara y poses a 30 fps y pantalla a 60 Hz durante [durationMs]. */
+    private fun PracticeViewModel.dance(durationMs: Long, person: Boolean = true) {
+        val end = now + durationMs
+        while (now < end) {
+            if (now % 33 == 0L) {
+                onFrameAnalyzed(durationMs = 7, width = 360, height = 640)
+                detector.emit(if (person) userPose() else null)
+            }
+            if (now % 16 == 0L) onDisplayFrame()
+            now++
+        }
+    }
+
+    /** Encuadre estable (0.6 s) + 1 s quieto + entrada de 4 tiempos a 100 bpm (2.4 s). */
+    private fun PracticeViewModel.untilDancing() {
+        dance(1_700)
+        assertEquals(SessionPhase.COUNT_IN, state.value.session.phase)
+        dance(2_400)
+        assertEquals(SessionPhase.DANCING, state.value.session.phase)
+    }
+
+    @Test
+    fun `al verte arranca sola y la voz cuenta cinco seis siete ocho y uno`() {
+        val vm = sessionViewModel()
+        assertTrue(sound.prepared)
+        vm.dance(1_500)
+        assertEquals(SessionPhase.WAITING, vm.state.value.session.phase)
+        assertTrue(sound.played.isEmpty())
+
+        vm.dance(200)
+        assertEquals(SessionPhase.COUNT_IN, vm.state.value.session.phase)
+        assertEquals(listOf(5), sound.played)
+        vm.dance(2_400)
+        assertEquals(SessionPhase.DANCING, vm.state.value.session.phase)
+        assertEquals(1, vm.state.value.session.count)
+        assertEquals(listOf(5, 6, 7, 8, 1), sound.played)
+    }
+
+    @Test
+    fun `la silueta del instructor se coloca sobre tu cuerpo y se mueve`() {
+        val vm = sessionViewModel()
+        vm.untilDancing()
+        val ghost = vm.ghost.value!!
+        assertEquals(360, ghost.imageWidth)
+        assertEquals(640, ghost.imageHeight)
+        val user = userPose()
+        fun hipX(p: DetectedPose) = (p[PoseLandmark.LEFT_HIP].x + p[PoseLandmark.RIGHT_HIP].x) / 2f
+        assertEquals(hipX(user), hipX(ghost), 0.08f)
+
+        vm.dance(300) // medio tiempo después la pose del instructor es otra
+        assertNotEquals(ghost.landmarks, vm.ghost.value!!.landmarks)
+    }
+
+    @Test
+    fun `salir del cuadro pausa y al volver cuenta de nuevo`() {
+        val vm = sessionViewModel()
+        vm.untilDancing()
+        // 0.6 s hasta que el encuadre cambia a "no te vemos" + 2 s de gracia.
+        vm.dance(2_800, person = false)
+        val waiting = vm.state.value.session
+        assertEquals(SessionPhase.WAITING, waiting.phase)
+        assertTrue(waiting.interrupted)
+        assertNull(waiting.count)
+
+        sound.played.clear()
+        vm.untilDancing()
+        assertEquals(listOf(5, 6, 7, 8, 1), sound.played)
+        assertFalse(vm.state.value.session.interrupted)
+    }
+
+    @Test
+    fun `pausa velocidad y bucle desde los controles`() {
+        val vm = sessionViewModel()
+        vm.untilDancing()
+        vm.togglePause()
+        assertEquals(SessionPhase.PAUSED, vm.state.value.session.phase)
+        vm.dance(3_000)
+        assertEquals("la pausa manual no se reanuda sola", SessionPhase.PAUSED, vm.state.value.session.phase)
+
+        vm.selectSpeed(0.5f)
+        vm.toggleLoop()
+        assertEquals(0.5f, vm.state.value.session.speed)
+        assertTrue(vm.state.value.session.loop)
+
+        vm.togglePause()
+        assertEquals(SessionPhase.WAITING, vm.state.value.session.phase)
+        vm.dance(1_100)
+        assertEquals(SessionPhase.COUNT_IN, vm.state.value.session.phase)
+        vm.dance(4_000) // a media velocidad la entrada dura el doble
+        assertEquals(SessionPhase.COUNT_IN, vm.state.value.session.phase)
+        vm.dance(900)
+        assertEquals(SessionPhase.DANCING, vm.state.value.session.phase)
+    }
+
+    @Test
+    fun `sin bucle termina tras cuatro vueltas y otra vez vuelve a empezar`() {
+        val vm = sessionViewModel()
+        vm.untilDancing()
+        vm.dance(4 * 4_800L - 100)
+        assertEquals(SessionPhase.DANCING, vm.state.value.session.phase)
+        assertEquals(3, vm.state.value.session.lap)
+        vm.dance(200)
+        assertEquals(SessionPhase.FINISHED, vm.state.value.session.phase)
+
+        vm.restart()
+        assertEquals(SessionPhase.WAITING, vm.state.value.session.phase)
+        vm.dance(1_100)
+        assertEquals(SessionPhase.COUNT_IN, vm.state.value.session.phase)
+        assertEquals(0, vm.state.value.session.lap)
+    }
+
+    @Test
+    fun `al salir de la app se detiene y olvida el encuadre`() {
+        val vm = sessionViewModel()
+        vm.untilDancing()
+        vm.onStop()
+        assertEquals(SessionPhase.WAITING, vm.state.value.session.phase)
+        assertTrue(vm.state.value.session.interrupted)
+        assertEquals(FramingStatus.NO_PERSON, vm.state.value.framing)
+        assertNull(vm.pose.value)
+        // Sin poses nuevas no arranca aunque el último encuadre fuera bueno.
+        repeat(100) { now += 16; vm.onDisplayFrame() }
+        assertEquals(SessionPhase.WAITING, vm.state.value.session.phase)
+    }
+
+    @Test
+    fun `el video apunta al archivo de la leccion y se puede ocultar`() {
+        val vm = sessionViewModel()
+        val video = vm.state.value.video!!
+        assertEquals("asset:///lessons/salsa-basico-adelante-atras/video.mp4", video.uri)
+        assertEquals(720f / 1280f, video.aspectRatio, 0.001f)
+        assertFalse(video.sourceMirrored)
+        assertTrue(vm.state.value.videoVisible)
+        vm.toggleVideo()
+        assertFalse(vm.state.value.videoVisible)
+    }
+
+    @Test
+    fun `el video sigue el tiempo de la sesion`() {
+        val vm = sessionViewModel()
+        vm.untilDancing()
+        val first = vm.snapshot.value!!
+        vm.dance(1_000)
+        val later = vm.snapshot.value!!
+        assertEquals(SessionPhase.DANCING, later.phase)
+        assertEquals(1_000.0, (later.lessonTimeMs - first.lessonTimeMs).toDouble(), 20.0)
+    }
+
+    @Test
+    fun `si la leccion no carga lo dice y no arranca nada`() {
+        val repository = FakeLessonRepository(catalogResult = Result.success(LessonCatalog(emptyList())))
+        val vm = PracticeViewModel("no-existe", repository, detector, sound, clock = { now }, log = {})
+        vm.onDisplayFrame()
+        assertTrue(vm.state.value.lessonFailed)
+        assertNull(vm.ghost.value)
+        assertEquals(SessionPhase.WAITING, vm.state.value.session.phase)
+    }
+
+    @Test
+    fun `al cerrar la pantalla libera la voz`() {
+        val store = ViewModelStore()
+        ViewModelProvider.create(store, viewModelFactory { initializer { newViewModel() } })[PracticeViewModel::class]
+        store.clear()
+        assertTrue(sound.closed)
     }
 }

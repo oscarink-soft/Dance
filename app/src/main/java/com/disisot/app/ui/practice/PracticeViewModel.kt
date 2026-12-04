@@ -8,21 +8,29 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.disisot.app.data.lesson.LessonRepository
+import com.disisot.app.audio.CountSound
 import com.disisot.app.camera.CameraListener
+import com.disisot.app.data.lesson.LessonRepository
+import com.disisot.app.domain.model.Lesson
 import com.disisot.app.domain.model.LocalizedText
 import com.disisot.app.domain.practice.DetectedPose
 import com.disisot.app.domain.practice.FramingCheck
 import com.disisot.app.domain.practice.FramingStatus
+import com.disisot.app.domain.practice.GhostAligner
 import com.disisot.app.domain.practice.InferenceDelegate
+import com.disisot.app.domain.practice.InstructorReference
 import com.disisot.app.domain.practice.ModelFallbackPolicy
 import com.disisot.app.domain.practice.NormalizedRect
 import com.disisot.app.domain.practice.PerformanceStats
 import com.disisot.app.domain.practice.PoseModel
+import com.disisot.app.domain.practice.PracticeSession
 import com.disisot.app.domain.practice.RateMeter
 import com.disisot.app.domain.practice.RollingAverage
+import com.disisot.app.domain.practice.SessionPhase
+import com.disisot.app.domain.practice.SessionSnapshot
 import com.disisot.app.domain.practice.StableValue
 import com.disisot.app.domain.practice.ViewportMapper
+import com.disisot.app.domain.practice.allowsDancing
 import com.disisot.app.pose.PoseDetector
 import com.disisot.app.ui.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,8 +43,34 @@ enum class DetectorStatus { LOADING, READY, FAILED }
 
 enum class CameraStatus { STARTING, RUNNING, UNAVAILABLE }
 
+/** Video del instructor: dónde está y cómo mostrarlo. */
+data class ReferenceVideoInfo(
+    /** URI para el reproductor, p. ej. asset:///lessons/salsa-basico-lateral/video.mp4. */
+    val uri: String,
+    val aspectRatio: Float,
+    /** true si el archivo ya viene espejado. */
+    val sourceMirrored: Boolean,
+)
+
+/** Lo que la pantalla muestra de la sesión. Cambia como mucho una vez por tiempo de la cuenta. */
+data class SessionView(
+    val phase: SessionPhase = SessionPhase.WAITING,
+    val count: Int? = null,
+    val lap: Int = 0,
+    val laps: Int = PracticeSession.DEFAULT_LAPS,
+    val interrupted: Boolean = false,
+    val speed: Float = 1f,
+    val loop: Boolean = false,
+)
+
 data class PracticeUiState(
     val lessonTitle: LocalizedText? = null,
+    val lessonFailed: Boolean = false,
+    val countsPerCycle: Int = 8,
+    val stepCounts: Set<Int> = emptySet(),
+    val video: ReferenceVideoInfo? = null,
+    val videoVisible: Boolean = true,
+    val session: SessionView = SessionView(),
     val camera: CameraStatus = CameraStatus.STARTING,
     val detector: DetectorStatus = DetectorStatus.LOADING,
     val framing: FramingStatus = FramingStatus.NO_PERSON,
@@ -48,14 +82,17 @@ data class PracticeUiState(
 )
 
 /**
- * Modo espejo: recibe cuadros de la cámara, los pasa al detector, mide el rendimiento y decide
- * si el cuerpo entra completo en pantalla. Los hilos de la cámara y del detector llaman a
- * [onFrame] y al [PoseDetector.Listener]; la interfaz llama a [tick] cada medio segundo.
+ * Modo espejo: recibe cuadros de la cámara, los pasa al detector, mide el rendimiento, decide si
+ * el cuerpo entra completo en pantalla y lleva la sesión (cuenta, silueta del instructor, voz).
+ *
+ * Hilos: la cámara y el detector llaman a [onFrame] y al [PoseDetector.Listener]; la interfaz
+ * llama a [onDisplayFrame] en cada cuadro de pantalla y a [tick] cada medio segundo.
  */
 class PracticeViewModel(
     private val lessonId: String,
     private val repository: LessonRepository,
     private val detector: PoseDetector,
+    private val countSound: CountSound,
     private val clock: () -> Long = SystemClock::uptimeMillis,
     private val log: (String) -> Unit = { Log.i(FPS_LOG_TAG, it) },
 ) : ViewModel(), PoseDetector.Listener, CameraListener {
@@ -67,6 +104,14 @@ class PracticeViewModel(
     private val _pose = MutableStateFlow<DetectedPose?>(null)
     val pose: StateFlow<DetectedPose?> = _pose.asStateFlow()
 
+    /** Silueta del instructor colocada sobre el usuario, en coordenadas de la imagen de la cámara. */
+    private val _ghost = MutableStateFlow<DetectedPose?>(null)
+    val ghost: StateFlow<DetectedPose?> = _ghost.asStateFlow()
+
+    /** Estado de la sesión en cada cuadro de pantalla, para sincronizar el video. */
+    private val _snapshot = MutableStateFlow<SessionSnapshot?>(null)
+    val snapshot: StateFlow<SessionSnapshot?> = _snapshot.asStateFlow()
+
     private val sensorMeter = RateMeter()
     private val cameraMeter = RateMeter()
     private val prepAverage = RollingAverage()
@@ -74,7 +119,12 @@ class PracticeViewModel(
     private val inferenceAverage = RollingAverage()
     private val fallbackPolicy = ModelFallbackPolicy()
     private val framingCheck = FramingCheck()
-    private val framing = StableValue(FramingStatus.NO_PERSON)
+    @Volatile private var framing = StableValue(FramingStatus.NO_PERSON)
+
+    // Se crean al cargar la lección. La sesión solo se usa en el hilo principal.
+    private var lesson: Lesson? = null
+    private var session: PracticeSession? = null
+    @Volatile private var aligner: GhostAligner? = null
 
     @Volatile private var ready = false
     @Volatile private var model = PoseModel.FULL
@@ -91,9 +141,29 @@ class PracticeViewModel(
     init {
         detector.setListener(this)
         detector.start(model)
+        countSound.prepare()
         viewModelScope.launch {
-            val title = runCatching { repository.lesson(lessonId).summary.title }.getOrNull()
-            _state.update { it.copy(lessonTitle = title) }
+            val loaded = runCatching { repository.lesson(lessonId) }.getOrNull()
+            if (loaded == null) {
+                _state.update { it.copy(lessonFailed = true) }
+                return@launch
+            }
+            lesson = loaded
+            aligner = GhostAligner(InstructorReference.from(loaded))
+            session = PracticeSession.forLesson(loaded)
+            _state.update {
+                it.copy(
+                    lessonTitle = loaded.summary.title,
+                    countsPerCycle = loaded.summary.countsPerCycle,
+                    stepCounts = loaded.summary.stepCounts,
+                    video = ReferenceVideoInfo(
+                        uri = "asset:///${loaded.folder}/${loaded.video.file}",
+                        aspectRatio = loaded.video.aspectRatio,
+                        sourceMirrored = loaded.video.mirrored,
+                    ),
+                )
+            }
+            advance()
         }
     }
 
@@ -139,6 +209,7 @@ class PracticeViewModel(
         poseMeter.mark(now)
         pose?.let { inferenceAverage.add(it.inferenceMs) }
         _pose.value = pose
+        if (pose != null) aligner?.let { synchronized(it) { it.observe(pose, now) } }
         val status = framingCheck.evaluate(pose?.landmarks, visibleRegion(pose))
         val stable = framing.update(status, now)
         if (_state.value.framing != stable) _state.update { it.copy(framing = stable) }
@@ -147,6 +218,71 @@ class PracticeViewModel(
     override fun onError(error: Throwable) {
         ready = false
         _state.update { it.copy(detector = DetectorStatus.FAILED) }
+    }
+
+    // --- Sesión (hilo principal) ---
+
+    /** Llamar en cada cuadro de pantalla: avanza la cuenta, dice el número y mueve la silueta. */
+    fun onDisplayFrame() = advance()
+
+    fun togglePause() = act { togglePause(clock()) }
+
+    fun selectSpeed(speed: Float) = act { setSpeed(speed, clock()) }
+
+    fun toggleLoop() = act { setLoop(!loop) }
+
+    fun restart() = act { restart() }
+
+    fun toggleVideo() = _state.update { it.copy(videoVisible = !it.videoVisible) }
+
+    /**
+     * La pantalla dejó de verse (otra app, pantalla apagada): se detiene como si salieras del
+     * cuadro y se olvida el encuadre, que ya no es válido sin cámara.
+     */
+    fun onStop() {
+        session?.interrupt(clock())
+        framing = StableValue(FramingStatus.NO_PERSON)
+        _pose.value = null
+        _state.update { it.copy(framing = FramingStatus.NO_PERSON) }
+        advance()
+    }
+
+    private inline fun act(change: PracticeSession.() -> Unit) {
+        session?.change() ?: return
+        advance()
+    }
+
+    private fun advance() {
+        val session = session ?: return
+        val lesson = lesson ?: return
+        val now = clock()
+        val current = _state.value
+        val canDance = current.camera == CameraStatus.RUNNING &&
+            current.detector != DetectorStatus.FAILED &&
+            current.framing.allowsDancing()
+        val snapshot = session.update(now, canDance)
+        snapshot.cue?.let(countSound::play)
+        _snapshot.value = snapshot
+        placeGhost(lesson, snapshot.lessonTimeMs, now)
+        val view = SessionView(
+            phase = snapshot.phase,
+            count = snapshot.count,
+            lap = snapshot.lap,
+            laps = PracticeSession.DEFAULT_LAPS,
+            interrupted = snapshot.interrupted,
+            speed = snapshot.speed,
+            loop = snapshot.loop,
+        )
+        if (current.session != view) _state.update { it.copy(session = view) }
+    }
+
+    private fun placeGhost(lesson: Lesson, lessonTimeMs: Long, now: Long) {
+        val aligner = aligner ?: return
+        val width = imageWidth
+        val height = imageHeight
+        if (width <= 0 || height <= 0) return
+        val frame = lesson.frameAt(lessonTimeMs)
+        _ghost.value = synchronized(aligner) { aligner.place(frame, width, height, now) }
     }
 
     // --- Interfaz ---
@@ -209,6 +345,7 @@ class PracticeViewModel(
     override fun onCleared() {
         detector.setListener(null)
         detector.close()
+        countSound.close()
     }
 
     companion object {
@@ -222,6 +359,7 @@ class PracticeViewModel(
                     lessonId = lessonId,
                     repository = container.lessonRepository,
                     detector = container.createPoseDetector(),
+                    countSound = container.createCountSound(),
                 )
             }
         }

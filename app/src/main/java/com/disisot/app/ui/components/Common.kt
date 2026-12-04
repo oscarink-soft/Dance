@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -30,7 +31,6 @@ import com.disisot.app.R
 import com.disisot.app.ui.theme.DanceTheme
 import com.disisot.app.ui.theme.Sizes
 import com.disisot.app.ui.theme.Spacing
-import java.util.Locale
 
 /** Logotipo de texto: "Dance" con el punto en color de marca. */
 @Composable
@@ -51,7 +51,8 @@ fun Wordmark(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun Kicker(text: String, modifier: Modifier = Modifier) {
     Text(
-        text = text.uppercase(Locale.getDefault()),
+        // Del idioma de la configuración (observable): se actualiza si cambia el idioma del sistema.
+        text = text.uppercase(LocalConfiguration.current.locales[0]),
         style = MaterialTheme.typography.labelMedium,
         color = DanceTheme.colors.brandText,
         modifier = modifier,

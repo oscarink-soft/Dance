@@ -29,7 +29,7 @@ data class SessionSnapshot(
     val count: Int?,
     /** Vuelta en curso, desde 0. */
     val lap: Int,
-    /** true si esperamos porque la persona salió del cuadro a mitad de la práctica. */
+    /** true si se espera porque la persona salió del cuadro a mitad de la práctica (hasta la nueva entrada). */
     val interrupted: Boolean,
     val speed: Float,
     val loop: Boolean,
@@ -94,6 +94,18 @@ class PracticeSession(
         }
     }
 
+    /**
+     * Interrupción externa (la app pasó a segundo plano): se detiene como al salir del cuadro, sin
+     * esperar la gracia, y vuelve a arrancar sola con la entrada al verte de nuevo.
+     */
+    fun interrupt(nowMs: Long) {
+        if (phase != SessionPhase.COUNT_IN && phase != SessionPhase.DANCING) return
+        rememberBarStart(nowMs)
+        clock.pause(nowMs)
+        interrupted = true
+        waitForUser()
+    }
+
     /** Empieza de nuevo desde la primera vuelta. */
     fun restart() {
         resumeElapsedMs = 0L
@@ -110,10 +122,7 @@ class PracticeSession(
             SessionPhase.WAITING -> if (inFrameSinceMs >= 0 && nowMs - inFrameSinceMs >= startHoldMs) startCountIn(nowMs)
             SessionPhase.COUNT_IN, SessionPhase.DANCING -> {
                 if (outOfFrameSinceMs >= 0 && nowMs - outOfFrameSinceMs >= leaveGraceMs) {
-                    rememberBarStart(nowMs)
-                    clock.pause(nowMs)
-                    interrupted = true
-                    waitForUser()
+                    interrupt(nowMs)
                 } else {
                     val elapsed = clock.position(nowMs)
                     if (phase == SessionPhase.COUNT_IN && elapsed >= resumeElapsedMs) phase = SessionPhase.DANCING
@@ -164,6 +173,7 @@ class PracticeSession(
         val start = beatStartMs(firstBeat)
         // El tiempo -1 hace que el primer número de la entrada suene justo al empezar.
         lastCueBeat = firstBeat - 1
+        interrupted = false
         clock.start(nowMs, start)
         phase = SessionPhase.COUNT_IN
     }

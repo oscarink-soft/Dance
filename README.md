@@ -13,7 +13,7 @@ App Android para aprender a bailar frente a la cámara frontal, usada como el es
 |---|---|---|
 | 1 | Estructura, tema, navegación y lista de lecciones con datos de ejemplo | Aprobada |
 | 2 | Cámara frontal espejada, detección de pose y esqueleto del usuario | Aprobada |
-| 3 | Silueta guía sincronizada, velocidad, bucle y conteo | En curso |
+| 3 | Silueta guía sincronizada, velocidad, bucle y conteo | Lista para revisión |
 | 4 | Comparación de poses, colores por segmento y puntaje | Pendiente |
 | 5 | Script de extracción de poses desde video | Pendiente |
 
@@ -34,6 +34,20 @@ Capturas de la Fase 2 (todas en [`docs/screenshots/fase-2/`](docs/screenshots/fa
   <img src="docs/screenshots/fase-2/04-espejo-alejate.png" width="220" alt="Aviso para alejarse">
 </p>
 <img src="docs/screenshots/fase-2/05-espejo-tv-lite.png" width="668" alt="Modo espejo en televisor tras pasar al modelo lite">
+
+Capturas de la Fase 3 (todas en [`docs/screenshots/fase-3/`](docs/screenshots/fase-3/)). La cámara sigue siendo un dibujo. La silueta blanca translúcida la coloca el código real de la app sobre el maniquí. El video del instructor no se reproduce en la computadora: en su recuadro se ve la figura del instructor en el mismo instante.
+
+<p>
+  <img src="docs/screenshots/fase-3/01-espera-listo.png" width="220" alt="Listo: empieza solo con la cuenta">
+  <img src="docs/screenshots/fase-3/02-entrada-cinco-seis-siete-ocho.png" width="220" alt="Entrada 5, 6, 7, 8">
+  <img src="docs/screenshots/fase-3/03-bailando.png" width="220" alt="Bailando: silueta guía y cuenta">
+</p>
+<p>
+  <img src="docs/screenshots/fase-3/04-bailando-controles.png" width="220" alt="Controles: pausa, velocidad, bucle y video">
+  <img src="docs/screenshots/fase-3/07-pausa-automatica.png" width="220" alt="Pausa automática al salir del cuadro">
+  <img src="docs/screenshots/fase-3/09-terminaste.png" width="220" alt="Fin de la práctica">
+</p>
+<img src="docs/screenshots/fase-3/05-tv-bailando.png" width="668" alt="Bailando en el televisor">
 
 ## Requisitos
 
@@ -89,6 +103,25 @@ El aviso solo tiene en cuenta la parte de la imagen que se ve en pantalla, que c
 
 Mientras practicas, la pantalla no se apaga y las barras del sistema se ocultan (desliza desde el borde para verlas).
 
+### La práctica
+
+No hay botón de empezar: cuando la app te ve completo durante 1 segundo, cuenta **5, 6, 7, 8** al tempo de la lección y en el **1** empiezas a bailar. Así puedes tocar el teléfono, caminar a tu lugar y arrancar sin volver.
+
+- **Silueta guía**: la figura blanca translúcida es el instructor, del tamaño de tu cuerpo y parada donde tú estás. Se ajusta con tu torso y la posición media de tu cadera (suavizada en ~1.5 s, para que no tiemble ni te persiga). Si no hay nadie, aparece al centro para indicar dónde pararse.
+- **Cuenta**: un número grande abajo (naranja en los tiempos con paso, gris en las pausas 4 y 8), la barra de 8 tiempos y la voz.
+- **Video del instructor**: recuadro arriba a la derecha, sin sonido, espejado como tú y sincronizado con la cuenta. Se oculta con el botón *Video*.
+- **Vueltas**: sin bucle, la práctica termina tras 4 vueltas; con *En bucle* sigue hasta que la pauses.
+- **Velocidad**: 0.5×, 0.75× o 1×. Cambia la cuenta, la voz, la silueta y el video a la vez, sin perder el lugar.
+- **Pausa automática**: si sales del cuadro más de 2 segundos (o cambias de app), se detiene. Al volver, cuenta otra vez 5, 6, 7, 8 y sigue **desde el inicio del compás** en que ibas, como en una clase.
+- **Pausa manual**: *Pausar* no se reanuda sola; toca *Seguir* y colócate frente a la cámara.
+- Mientras bailas, los controles se ocultan a los 4 segundos para que veas tus pies. Toca la pantalla para mostrarlos.
+
+### La voz de la cuenta
+
+Decir "uno" con el sintetizador en el momento llegaría tarde: tarda de 100 a 400 ms y varía. Por eso la primera vez la app genera los números *uno … ocho* con la voz de Google del teléfono, guarda cada uno como archivo, le quita el silencio inicial y los carga en `SoundPool`, que los reproduce al instante. Cada número se lanza 40 ms antes del tiempo, para compensar la demora del audio. Las siguientes prácticas usan los archivos guardados.
+
+Si el teléfono no tiene voz en español (Ajustes → Sistema → Idioma → Salida de texto a voz), suena un clic de metrónomo, más fuerte en el 1 y el 5. El clic también suena mientras la voz se prepara la primera vez (uno o dos segundos). La voz usa el volumen multimedia, así que también se oye en el televisor al transmitir.
+
 ### Medir el rendimiento (FPS)
 
 Toca **FPS**, arriba a la derecha, para abrir el panel de rendimiento. Sigue el camino de cada cuadro, de la cámara al esqueleto:
@@ -136,9 +169,13 @@ Corre las pruebas unitarias y dibuja todas las pantallas con Robolectric para de
 
 - lectura del JSON, repositorio de lecciones y tiempos de la cuenta;
 - encuadre (cuerpo completo, recorte de pantalla, aviso estable), medición de FPS, cambio automático a `lite` y mapeo de la imagen de la cámara a la pantalla con recorte y espejo;
-- ViewModels de lista, detalle, ajustes y modo espejo (con un detector de pose simulado).
+- sesión de práctica: reloj a distintas velocidades, entrada 5-6-7-8, cada número de la voz una sola vez y adelantado, vueltas, bucle, pausas manual y automática (retoma al inicio del compás), fin y reinicio;
+- colocación de la silueta guía (escala por torso, lados sin invertir, suavizado, posición sin usuario);
+- sincronía del video (corrección por velocidad, saltos con espera, cruce del bucle);
+- recorte del silencio de los WAV de la voz y el clic de respaldo;
+- ViewModels de lista, detalle, ajustes y modo espejo (con detector de pose y sonido simulados; la sesión usa la lección 1 real).
 
-La cámara y MediaPipe no corren en la computadora: se prueban en el teléfono.
+La cámara, MediaPipe, la voz del teléfono y el reproductor de video no corren en la computadora: se prueban en el teléfono.
 
 Para regenerar las capturas de pantalla en `docs/screenshots/`:
 
@@ -186,7 +223,9 @@ El script reescribe `assets/lessons/salsa-basico-adelante-atras` y `assets/lesso
 app/src/main/java/com/disisot/app/
 ├── DanceApp.kt, MainActivity.kt, AppContainer.kt   (inyección de dependencias manual)
 ├── domain/model/        Lesson, PoseFrame, Landmark, PoseLandmark (33 puntos), Skeleton
-├── domain/practice/     Encuadre, medición de FPS, cambio de modelo, mapeo cámara → pantalla
+├── domain/practice/     Encuadre, FPS, cambio de modelo, mapeo cámara → pantalla,
+│                        sesión (reloj, cuenta, pausas), silueta guía, sincronía del video
+├── audio/               Voz de la cuenta (TextToSpeech → archivos → SoundPool) y clic
 ├── data/lesson/         DTO del JSON, LessonParser (valida), AssetLessonRepository
 ├── data/settings/       Preferencia de tema (DataStore)
 ├── camera/              FrontCamera: vista previa y análisis de cuadros con CameraX
@@ -197,7 +236,8 @@ app/src/main/java/com/disisot/app/
     ├── navigation/      Navigation 3
     ├── lessons/         Lista de lecciones
     ├── lessondetail/    Detalle con vista previa animada del instructor
-    ├── practice/        Modo espejo: permiso, cámara, esqueleto, avisos, panel de FPS
+    ├── practice/        Modo espejo: permiso, cámara, esqueleto, silueta, cuenta,
+    │                    controles, video del instructor (Media3), avisos, panel de FPS
     └── settings/        Tema claro / oscuro
 tools/synthetic/         Generador de lecciones de ejemplo
 tools/models/            Descarga de los modelos de MediaPipe
@@ -223,5 +263,6 @@ Las versiones de las librerías están en `gradle/libs.versions.toml`. Se tomaro
 - DataStore 1.3.0
 - kotlinx-serialization 1.13.0
 - CameraX 1.7.0
+- Media3 (ExoPlayer y `media3-ui-compose`) 1.11.1
 - MediaPipe Tasks Vision 1.2.3. La 1.3.0 es más nueva, pero exige Android 9 (minSdk 28); la 1.2.3 es la última que funciona desde Android 8.0, como pide el proyecto.
 - Robolectric 4.18.1 y Roborazzi 1.81.0
