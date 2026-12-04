@@ -7,6 +7,8 @@ import com.disisot.app.data.lesson.AssetLessonRepository
 import com.disisot.app.data.lesson.LessonRepository
 import com.disisot.app.data.settings.DataStoreThemePreferences
 import com.disisot.app.data.settings.ThemePreferences
+import com.disisot.app.pose.MediaPipePoseDetector
+import com.disisot.app.pose.PoseDetector
 
 private val Context.settingsDataStore by preferencesDataStore(name = "settings")
 
@@ -21,4 +23,7 @@ class AppContainer(context: Context) {
     val themePreferences: ThemePreferences by lazy {
         DataStoreThemePreferences(appContext.settingsDataStore)
     }
+
+    /** Un detector nuevo por sesión de práctica: carga el modelo y libera la GPU al cerrarse. */
+    fun createPoseDetector(): PoseDetector = MediaPipePoseDetector(appContext)
 }

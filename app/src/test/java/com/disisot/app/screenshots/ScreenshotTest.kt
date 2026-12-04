@@ -16,7 +16,6 @@ import com.disisot.app.ui.lessondetail.LessonDetailScreen
 import com.disisot.app.ui.lessondetail.LessonDetailUiState
 import com.disisot.app.ui.lessons.LessonListScreen
 import com.disisot.app.ui.lessons.LessonListUiState
-import com.disisot.app.ui.practice.PracticeScreen
 import com.disisot.app.ui.settings.SettingsScreen
 import com.disisot.app.ui.theme.DanceTheme
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -113,22 +112,7 @@ class ScreenshotTest {
         SettingsScreen(themeMode = ThemeMode.DARK, onThemeChange = {}, onBack = {}, versionName = "0.1.0")
     }
 
-    @Test
-    @Config(qualifiers = PHONE)
-    fun practica_provisional() = capture("10-practica-provisional") {
-        PracticeScreen(lessonId = lesson.id, onBack = {})
-    }
-
     private companion object {
         const val OUTPUT = "../docs/screenshots/fase-1"
-
-        /** Teléfono en vertical (412 × 915 dp), a 2× para que se vea nítido. */
-        const val PHONE = "es-rMX-w412dp-h915dp-port-xhdpi"
-
-        /** Mismo ancho, más alto, para ver la pantalla de detalle completa sin desplazar. */
-        const val PHONE_TALL = "es-rMX-w412dp-h1700dp-port-xhdpi"
-
-        /** Televisor 1080p transmitido desde el teléfono (960 × 540 dp a 2×). */
-        const val TV = "es-rMX-w960dp-h540dp-land-xhdpi"
     }
 }

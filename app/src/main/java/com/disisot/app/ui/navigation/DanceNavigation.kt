@@ -9,7 +9,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.disisot.app.ui.lessondetail.LessonDetailRoute
 import com.disisot.app.ui.lessons.LessonListRoute
-import com.disisot.app.ui.practice.PracticeScreen
+import com.disisot.app.ui.practice.PracticeRoute
 import com.disisot.app.ui.settings.SettingsRoute
 import kotlinx.serialization.Serializable
 
@@ -53,7 +53,7 @@ fun DanceNavDisplay() {
                 )
             }
             entry<PracticeKey> { key ->
-                PracticeScreen(lessonId = key.lessonId, onBack = pop)
+                PracticeRoute(lessonId = key.lessonId, onBack = pop)
             }
             entry<SettingsKey> {
                 SettingsRoute(onBack = pop)

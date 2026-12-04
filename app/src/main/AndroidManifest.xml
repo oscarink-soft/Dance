@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- La cámara frontal es la experiencia principal, pero sin ella la app se instala igual
+         (usa la trasera o muestra un aviso). -->
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <application
         android:name=".DanceApp"
         android:allowBackup="true"
@@ -9,6 +15,11 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.Dance">
+        <!-- Desde Android 12 hay que declarar OpenCL para que el delegado de GPU de MediaPipe
+             pueda usarlo. Opcionales: sin ellas usa OpenGL o la CPU. -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL-car.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL-pixel.so" android:required="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

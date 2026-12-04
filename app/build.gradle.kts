@@ -20,11 +20,18 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+
+        ndk {
+            // MediaPipe trae librerías nativas por arquitectura. x86 de 32 bits solo lo usan
+            // emuladores antiguos; quitarla ahorra unos 23 MB del APK.
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
     }
 
     buildTypes {
         release {
-            // Se activará R8 cuando se integre MediaPipe (Fase 2) junto con sus reglas.
+            // R8 sigue desactivado: MediaPipe usa JNI y reflexión, y sus reglas hay que probarlas
+            // en un teléfono con una compilación release antes de activarlo.
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -33,6 +40,11 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    androidResources {
+        // MediaPipe lee los modelos .task directamente desde el APK: no deben ir comprimidos.
+        noCompress += "task"
     }
 
     buildFeatures {
@@ -59,6 +71,11 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.compose)
+    implementation(libs.mediapipe.tasks.vision)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

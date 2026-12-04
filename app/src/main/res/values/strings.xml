@@ -55,7 +55,47 @@
 
     <!-- Práctica (se completa en la Fase 2) -->
     <string name="practice_title">Modo espejo</string>
-    <string name="practice_placeholder">Aquí te verás como en el espejo de la academia, con la silueta del instructor encima. Esta pantalla se completa en la siguiente fase.</string>
+
+    <!-- Permiso de cámara -->
+    <string name="camera_permission_kicker">Antes de empezar</string>
+    <string name="camera_permission_title">Necesitamos tu cámara</string>
+    <string name="camera_permission_body">Dance usa la cámara frontal como el espejo de una academia, para ver tu postura mientras bailas. Las imágenes se procesan en el teléfono: no se guardan ni se envían a ningún lado.</string>
+    <string name="camera_permission_allow">Permitir cámara</string>
+    <string name="camera_permission_denied_body">El permiso de cámara está desactivado. Actívalo en los ajustes del teléfono, en Permisos → Cámara, y vuelve aquí.</string>
+    <string name="camera_permission_open_settings">Abrir ajustes</string>
+    <string name="camera_unavailable_title">No encontramos la cámara</string>
+    <string name="camera_unavailable_body">Este dispositivo no tiene una cámara disponible o la está usando otra app. Cierra las demás apps e inténtalo de nuevo.</string>
+
+    <!-- Modo espejo -->
+    <string name="practice_preparing">Preparando la detección…</string>
+    <string name="practice_detector_failed">No se pudo iniciar la detección de pose en este teléfono.</string>
+    <string name="framing_no_person_title">No te vemos</string>
+    <string name="framing_no_person_body">Colócate frente al teléfono, a 2 o 3 metros.</string>
+    <string name="framing_move_back_title">Aléjate</string>
+    <string name="framing_move_back_body">Necesitamos verte de la cabeza a los pies (2 a 3 m).</string>
+    <string name="framing_move_to_center_title">Muévete al centro</string>
+    <string name="framing_move_to_center_body">Una parte de tu cuerpo queda fuera de la imagen.</string>
+    <string name="framing_move_closer_title">Acércate un poco</string>
+    <string name="framing_move_closer_body">Te vemos muy lejos. A 2 o 3 metros es ideal.</string>
+    <string name="framing_ok_title">Listo</string>
+    <string name="framing_ok_body">Te vemos de la cabeza a los pies.</string>
+
+    <!-- Panel de rendimiento -->
+    <string name="hud_toggle">FPS</string>
+    <string name="hud_toggle_description">Mostrar u ocultar el rendimiento</string>
+    <string name="hud_title">Rendimiento</string>
+    <string name="hud_camera">Cámara</string>
+    <string name="hud_pose">Poses</string>
+    <string name="hud_inference">Inferencia</string>
+    <string name="hud_accelerator">Acelerador</string>
+    <string name="hud_model">Modelo</string>
+    <string name="hud_fps_value">%.1f fps</string>
+    <string name="hud_ms_value">%.0f ms</string>
+    <string name="hud_none">—</string>
+    <string name="hud_model_full">full</string>
+    <string name="hud_model_lite">lite</string>
+    <string name="hud_auto_fallback">Cambió solo a lite: con full iba a menos de 15 poses por segundo.</string>
+    <string name="hud_manual">Elegido a mano: no cambia solo.</string>
 
     <!-- Ajustes -->
     <string name="settings_title">Ajustes</string>

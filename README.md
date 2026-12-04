@@ -12,7 +12,7 @@ App Android para aprender a bailar frente a la cámara frontal, usada como el es
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 | Estructura, tema, navegación y lista de lecciones con datos de ejemplo | Aprobada |
-| 2 | Cámara frontal espejada, detección de pose y esqueleto del usuario | Pendiente |
+| 2 | Cámara frontal espejada, detección de pose y esqueleto del usuario | Lista, en revisión |
 | 3 | Silueta guía sincronizada, velocidad, bucle y conteo | Pendiente |
 | 4 | Comparación de poses, colores por segmento y puntaje | Pendiente |
 | 5 | Script de extracción de poses desde video | Pendiente |
@@ -26,11 +26,21 @@ Capturas de la Fase 1 (generadas con Roborazzi; todas en [`docs/screenshots/fase
 </p>
 <img src="docs/screenshots/fase-1/06-lista-tv-claro.png" width="668" alt="Lista de lecciones en televisor">
 
+Capturas de la Fase 2 (todas en [`docs/screenshots/fase-2/`](docs/screenshots/fase-2/)). En la computadora no hay cámara: el fondo y el maniquí son dibujos hechos con la pose de la lección 1, y las cifras del panel de rendimiento son de ejemplo. El esqueleto naranja y los avisos sí son los componentes reales de la app.
+
+<p>
+  <img src="docs/screenshots/fase-2/01-permiso-camara.png" width="220" alt="Explicación antes de pedir la cámara">
+  <img src="docs/screenshots/fase-2/03-espejo-listo.png" width="220" alt="Modo espejo con el panel de rendimiento">
+  <img src="docs/screenshots/fase-2/04-espejo-alejate.png" width="220" alt="Aviso para alejarse">
+</p>
+<img src="docs/screenshots/fase-2/05-espejo-tv-lite.png" width="668" alt="Modo espejo en televisor tras pasar al modelo lite">
+
 ## Requisitos
 
 - JDK 17 o superior (probado con 21)
 - Android SDK con la plataforma **Android 17 (API 37.2)**. Compose 1.13 la exige para compilar.
 - Opcional, para generar lecciones: Python 3.10+, Pillow y ffmpeg
+- Para usar la app: un teléfono con Android 8.0 o superior y cámara frontal
 
 Con Android Studio, abre la carpeta del proyecto y él descarga lo que falte. Desde la terminal, crea `local.properties` con la ruta del SDK:
 
@@ -61,15 +71,67 @@ O, desde Android Studio, elige el dispositivo y pulsa *Run*.
 
 Para ver la app en el televisor, usa la función de transmitir pantalla del teléfono (Smart View, Chromecast, etc.). La interfaz está pensada para leerse a distancia, tanto en horizontal como en vertical.
 
+## Modo espejo
+
+Al tocar *Practicar*, la app explica para qué usa la cámara y luego pide el permiso. Si lo niegas dos veces, Android ya no vuelve a preguntar; la pantalla cambia a un botón que abre los ajustes de la app.
+
+Coloca el teléfono a la altura de la cintura, a 2 o 3 metros, de forma que te vea de la cabeza a los pies. Abajo aparece un aviso:
+
+| Aviso | Qué significa |
+|---|---|
+| No te vemos | No hay una persona clara en la imagen. |
+| Aléjate | Falta la cabeza o los pies. |
+| Muévete al centro | El cuerpo se sale por un lado. |
+| Acércate un poco | El cuerpo ocupa menos del 40 % del alto de la pantalla. |
+| Listo | Cuerpo completo dentro de la imagen. |
+
+El aviso solo tiene en cuenta la parte de la imagen que se ve en pantalla, que cambia según la proporción del teléfono o del televisor. Un aviso nuevo aparece si se mantiene 0.6 s, para que no parpadee.
+
+Mientras practicas, la pantalla no se apaga y las barras del sistema se ocultan (desliza desde el borde para verlas).
+
+### Medir el rendimiento (FPS)
+
+Toca **FPS**, arriba a la derecha, para abrir el panel de rendimiento:
+
+- **Cámara**: cuadros por segundo que entrega la cámara (normalmente 30).
+- **Poses**: cuadros por segundo que MediaPipe alcanza a procesar. Es la cifra que importa: el esqueleto se mueve a esta velocidad.
+- **Inferencia**: milisegundos desde que se envía un cuadro hasta que llega su pose (promedio de los últimos 30).
+- **Acelerador**: GPU o CPU. Se intenta la GPU y, si el teléfono no la admite o falla, se usa la CPU.
+- **Modelo**: `full` (más preciso) o `lite` (más rápido). Se empieza con `full`; si va a menos de 15 poses por segundo durante 3 segundos seguidos, la app pasa sola a `lite`. Al elegir uno a mano, ya no cambia solo.
+
+Las mismas cifras se escriben en Logcat cada 2 segundos, con el panel abierto o cerrado:
+
+```bash
+adb logcat -s DanceFps
+```
+
+```
+I DanceFps: camara=30.0 fps  pose=27.4 fps  inferencia=24 ms  modelo=full  GPU
+```
+
+### Modelos de pose
+
+Los modelos de MediaPipe Pose Landmarker (`full`, 9 MB, y `lite`, 5.6 MB) van dentro de la app, en `app/src/main/assets/models/`, para funcionar sin conexión. Los publica Google con licencia Apache 2.0. Para actualizarlos:
+
+```bash
+tools/models/download_models.sh
+```
+
 ## Pruebas
 
 ```bash
 ./gradlew testDebugUnitTest
 ```
 
-Corre las pruebas unitarias (lectura del JSON, repositorio de lecciones, tiempos de la cuenta, ViewModels) y dibuja todas las pantallas con Robolectric para detectar fallos.
+Corre las pruebas unitarias y dibuja todas las pantallas con Robolectric para detectar fallos. Cubren:
 
-Para regenerar las capturas de pantalla en `docs/screenshots/fase-1/`:
+- lectura del JSON, repositorio de lecciones y tiempos de la cuenta;
+- encuadre (cuerpo completo, recorte de pantalla, aviso estable), medición de FPS, cambio automático a `lite` y mapeo de la imagen de la cámara a la pantalla con recorte y espejo;
+- ViewModels de lista, detalle, ajustes y modo espejo (con un detector de pose simulado).
+
+La cámara y MediaPipe no corren en la computadora: se prueban en el teléfono.
+
+Para regenerar las capturas de pantalla en `docs/screenshots/`:
 
 ```bash
 ./gradlew recordRoborazziDebug
@@ -115,17 +177,21 @@ El script reescribe `assets/lessons/salsa-basico-adelante-atras` y `assets/lesso
 app/src/main/java/com/disisot/app/
 ├── DanceApp.kt, MainActivity.kt, AppContainer.kt   (inyección de dependencias manual)
 ├── domain/model/        Lesson, PoseFrame, Landmark, PoseLandmark (33 puntos), Skeleton
+├── domain/practice/     Encuadre, medición de FPS, cambio de modelo, mapeo cámara → pantalla
 ├── data/lesson/         DTO del JSON, LessonParser (valida), AssetLessonRepository
 ├── data/settings/       Preferencia de tema (DataStore)
+├── camera/              FrontCamera: vista previa y análisis de cuadros con CameraX
+├── pose/                PoseDetector y su implementación con MediaPipe (GPU → CPU)
 └── ui/
     ├── theme/           Paleta "Mango y Caribe", tipografía, espaciado
     ├── components/      CountBar (barra de 8 tiempos), PoseFigure, botones
     ├── navigation/      Navigation 3
     ├── lessons/         Lista de lecciones
     ├── lessondetail/    Detalle con vista previa animada del instructor
-    ├── practice/        Modo espejo (Fase 2)
+    ├── practice/        Modo espejo: permiso, cámara, esqueleto, avisos, panel de FPS
     └── settings/        Tema claro / oscuro
 tools/synthetic/         Generador de lecciones de ejemplo
+tools/models/            Descarga de los modelos de MediaPipe
 docs/                    Formato de lección y capturas
 ```
 
@@ -147,4 +213,6 @@ Las versiones de las librerías están en `gradle/libs.versions.toml`. Se tomaro
 - Lifecycle 2.11.1
 - DataStore 1.3.0
 - kotlinx-serialization 1.13.0
+- CameraX 1.7.0
+- MediaPipe Tasks Vision 1.2.3. La 1.3.0 es más nueva, pero exige Android 9 (minSdk 28); la 1.2.3 es la última que funciona desde Android 8.0, como pide el proyecto.
 - Robolectric 4.18.1 y Roborazzi 1.81.0
