@@ -256,6 +256,87 @@ class PracticeSessionTest {
     }
 
     @Test
+    fun `con musica la entrada dura 8 tiempos y la voz solo dice 5 6 7 8`() {
+        val s = session()
+        s.setCountInBeats(PracticeSession.MUSIC_COUNT_IN_BEATS)
+        s.advance(1_000)
+        val start = s.update(now, true)
+        assertEquals(SessionPhase.COUNT_IN, start.phase)
+        assertEquals(1, start.count)
+        assertEquals(-4_800L, start.elapsedMs)
+        assertEquals(SessionPhase.COUNT_IN, s.advance(4_799).phase)
+        assertEquals(SessionPhase.DANCING, s.advance(1).phase)
+        assertEquals(listOf(5, 6, 7, 8, 1), cues)
+
+        val line = s.soundTimeline()
+        assertEquals(-4_800L, line.musicFromMs)
+        assertEquals(-2_400L, line.voiceFromMs)
+        assertEquals(4 * 4_800L, line.endMs)
+        assertTrue(line.running)
+    }
+
+    @Test
+    fun `la linea de tiempo del audio sigue al reloj de la sesion`() {
+        val s = session()
+        assertEquals(false, s.soundTimeline().running)
+        s.advance(1_000)
+        val line = s.soundTimeline()
+        assertEquals(1, line.generation)
+        assertEquals(now, line.anchorRealMs)
+        assertEquals(-2_400L, line.anchorElapsedMs)
+        assertEquals(-2_400L, line.musicFromMs)
+        assertEquals(-2_400L, line.voiceFromMs)
+        // El audio calcula el mismo tiempo de lección que la pantalla.
+        val later = s.advance(3_000)
+        assertEquals(later.elapsedMs.toDouble(), s.soundTimeline().elapsedAt(now.toDouble()), 1.0)
+
+        s.setSpeed(0.5f, now)
+        val slow = s.advance(1_000)
+        assertEquals(slow.elapsedMs.toDouble(), s.soundTimeline().elapsedAt(now.toDouble()), 1.0)
+        assertEquals(1, s.soundTimeline().generation) // cambiar la velocidad no es un salto
+
+        s.togglePause(now)
+        assertEquals(false, s.soundTimeline().running)
+        s.togglePause(now)
+        s.advance(1_100)
+        assertEquals(2, s.soundTimeline().generation) // reanudar empieza otra entrada
+        assertEquals(0L, s.soundTimeline().musicFromMs + 2_400) // desde el compás de la pausa
+
+        s.setLoop(true)
+        assertNull(s.soundTimeline().endMs)
+    }
+
+    @Test
+    fun `con adelanto de audio el reloj arranca un poco despues y la cuenta espera`() {
+        val s = session()
+        s.setAudioLead(150)
+        s.advance(1_000)
+        val startedAt = now
+        assertEquals(startedAt + 150, s.soundTimeline().anchorRealMs)
+        assertEquals(-2_400L, s.advance(150).elapsedMs)
+        assertEquals(-2_300L, s.advance(100).elapsedMs)
+        // Al terminar, la vuelta dura lo mismo: solo se corrió el arranque.
+        assertEquals(SessionPhase.COUNT_IN, s.advance(2_299).phase)
+        assertEquals(SessionPhase.DANCING, s.advance(1).phase)
+    }
+
+    @Test
+    fun `una llamada pausa y no se reanuda sola`() {
+        val s = session()
+        s.startDancing()
+        s.advance(4_800 + 1_000)
+        s.pause(now)
+        assertEquals(SessionPhase.PAUSED, s.advance(5_000).phase)
+        assertEquals(4_800L, s.update(now, true).resumeElapsedMs)
+        s.togglePause(now)
+        assertEquals(SessionPhase.WAITING, s.update(now, true).phase)
+
+        val waiting = session()
+        waiting.pause(now)
+        assertEquals(SessionPhase.PAUSED, waiting.advance(3_000).phase)
+    }
+
+    @Test
     fun `el estado bailable acepta listo y acercate`() {
         assertTrue(FramingStatus.OK.allowsDancing())
         assertTrue(FramingStatus.MOVE_CLOSER.allowsDancing())

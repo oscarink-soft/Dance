@@ -9,14 +9,14 @@ class LessonClockTest {
     @Test
     fun `avanza con el tiempo real a velocidad normal`() {
         val clock = LessonClock()
-        clock.start(nowMs = 1_000, fromPositionMs = 0)
+        clock.start(atMs = 1_000, fromPositionMs = 0)
         assertEquals(500L, clock.position(1_500))
     }
 
     @Test
     fun `puede empezar en negativo para la entrada`() {
         val clock = LessonClock()
-        clock.start(nowMs = 0, fromPositionMs = -2_400)
+        clock.start(atMs = 0, fromPositionMs = -2_400)
         assertEquals(-2_400L, clock.position(0))
         assertEquals(0L, clock.position(2_400))
     }
@@ -39,5 +39,18 @@ class LessonClockTest {
         assertEquals(1_500L, clock.position(2_000))
         clock.setSpeed(0.75f, 2_000)
         assertEquals(2_250L, clock.position(3_000))
+    }
+
+    @Test
+    fun `puede arrancar en el futuro y hasta entonces se queda quieto`() {
+        val clock = LessonClock()
+        clock.start(atMs = 1_200, fromPositionMs = -4_800)
+        assertEquals(-4_800L, clock.position(1_000))
+        assertEquals(-4_800L, clock.position(1_200))
+        assertEquals(-4_700L, clock.position(1_300))
+        // Cambiar la velocidad antes de arrancar no adelanta el arranque.
+        clock.setSpeed(0.5f, 1_100)
+        assertEquals(-4_800L, clock.position(1_150))
+        assertEquals(-4_750L, clock.position(1_300))
     }
 }

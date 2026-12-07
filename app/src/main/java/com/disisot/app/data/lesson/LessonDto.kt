@@ -40,7 +40,12 @@ internal data class LessonDto(
     val fps: Int = 30,
     val frames: List<FrameDto>,
     val floor: FloorDto? = null,
+    val rhythm: RhythmDto? = null,
 )
+
+/** Ritmo que toca la app (opcional). Sin él: salsa 2-3 si el estilo es salsa; si no, una campana en cada tiempo. */
+@Serializable
+internal data class RhythmDto(val pattern: String, val clave: String = "2-3")
 
 @Serializable
 internal data class VideoDto(

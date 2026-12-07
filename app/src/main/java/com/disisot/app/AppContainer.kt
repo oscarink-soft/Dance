@@ -2,12 +2,14 @@ package com.disisot.app
 
 import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
-import com.disisot.app.audio.CountSound
-import com.disisot.app.audio.CountVoice
+import com.disisot.app.audio.PracticeAudio
+import com.disisot.app.audio.StreamPracticeAudio
 import com.disisot.app.data.lesson.AndroidAssetSource
 import com.disisot.app.data.lesson.AssetLessonRepository
 import com.disisot.app.data.lesson.LessonRepository
+import com.disisot.app.data.settings.DataStoreSoundPreferences
 import com.disisot.app.data.settings.DataStoreThemePreferences
+import com.disisot.app.data.settings.SoundPreferences
 import com.disisot.app.data.settings.ThemePreferences
 import com.disisot.app.pose.MediaPipePoseDetector
 import com.disisot.app.pose.PoseDetector
@@ -26,9 +28,13 @@ class AppContainer(context: Context) {
         DataStoreThemePreferences(appContext.settingsDataStore)
     }
 
+    val soundPreferences: SoundPreferences by lazy {
+        DataStoreSoundPreferences(appContext.settingsDataStore)
+    }
+
     /** Un detector nuevo por sesión de práctica: carga el modelo y libera la GPU al cerrarse. */
     fun createPoseDetector(): PoseDetector = MediaPipePoseDetector(appContext)
 
-    /** La voz de la cuenta (o el clic si no hay voz en español). Se libera al cerrar la práctica. */
-    fun createCountSound(): CountSound = CountVoice(appContext)
+    /** Música y cuenta de una práctica. Se libera al cerrar la práctica. */
+    fun createPracticeAudio(): PracticeAudio = StreamPracticeAudio(appContext)
 }

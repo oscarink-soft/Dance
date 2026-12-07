@@ -1,6 +1,7 @@
 package com.disisot.app.domain.model
 
 import com.disisot.app.domain.floor.FloorPlan
+import com.disisot.app.domain.rhythm.LessonRhythm
 import java.util.Locale
 
 /** Texto con traducciones por idioma ("es", "en", …). */
@@ -61,6 +62,8 @@ data class Lesson(
     val frames: List<PoseFrame>,
     /** Pasos vistos desde arriba; null si la lección no los trae. */
     val floor: FloorPlan? = null,
+    /** Ritmo que toca la app mientras practicas. */
+    val rhythm: LessonRhythm = LessonRhythm.defaultFor(summary.style),
 ) {
     val id: String get() = summary.id
     val durationMs: Long get() = frames.last().timeMs

@@ -25,7 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from dance_extractor.footwork import describe_floor  # noqa: E402
-from dance_extractor.lesson import BPM_RANGE, LEVELS, LessonMeta, validate_id  # noqa: E402
+from dance_extractor.lesson import BPM_RANGE, CLAVES, DEFAULT_CLAVE, LEVELS, SALSA, LessonMeta, validate_id  # noqa: E402
 from dance_extractor.pipeline import (DEFAULT_LESSONS, DEFAULT_MODEL, ExtractionError, ExtractOptions,  # noqa: E402
                                       ExtractResult, extract)
 from dance_extractor.video import VideoError  # noqa: E402
@@ -69,7 +69,9 @@ def build_parser() -> argparse.ArgumentParser:
     lesson.add_argument("--title-en", help="título en inglés")
     lesson.add_argument("--description", default="", help="descripción en español")
     lesson.add_argument("--description-en", help="descripción en inglés")
-    lesson.add_argument("--style", default="salsa")
+    lesson.add_argument("--style", default=SALSA)
+    lesson.add_argument("--clave", choices=CLAVES, default=None,
+                        help=f"sentido de la clave en el ritmo que toca la app (solo salsa; por defecto {DEFAULT_CLAVE})")
     lesson.add_argument("--level", default="beginner", choices=LEVELS)
     lesson.add_argument("--order", type=int, default=100, help="posición en la lista (menor va primero)")
     video = parser.add_argument_group("video")
@@ -103,6 +105,8 @@ def check_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> Non
         parser.error("--end debe ser mayor que --start")
     if not args.start <= args.first_count:
         parser.error("--first-count debe estar dentro del tramo analizado (después de --start)")
+    if args.clave is not None and args.style != SALSA:
+        parser.error(f"--clave solo aplica a --style {SALSA}")
     if args.preview is not None and args.preview.suffix.lower() != ".mp4":
         parser.error("--preview debe terminar en .mp4")
 
@@ -149,6 +153,8 @@ def print_report(result: ExtractResult, counts: int) -> None:
     else:
         print("\nSin vista superior.")
     print(f"stepCounts: {lesson['stepCounts']}")
+    if "rhythm" in lesson:
+        print(f"Ritmo en la app: {lesson['rhythm']['pattern']}, clave {lesson['rhythm']['clave']}")
     if result.warnings:
         print("\nAvisos:")
         for warning in result.warnings:
@@ -174,7 +180,7 @@ def main(argv: list[str]) -> int:
         video=args.video,
         out_dir=out_dir,
         meta=LessonMeta(id=args.id, title=title, bpm=args.bpm, description=description, style=args.style,
-                        level=args.level, order=args.order, counts=args.counts),
+                        level=args.level, order=args.order, counts=args.counts, clave=args.clave or DEFAULT_CLAVE),
         first_count_s=args.first_count,
         mirrored=args.mirrored,
         cycle=args.cycle,

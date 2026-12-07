@@ -5,10 +5,16 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.disisot.app.audio.CountSound
+import com.disisot.app.audio.MixSettings
+import com.disisot.app.audio.PracticeAudio
 import com.disisot.app.data.lesson.LessonCatalog
 import com.disisot.app.data.lesson.AssetLessonRepository
 import com.disisot.app.data.lesson.LessonParser
+import com.disisot.app.data.settings.SoundPreferences
+import com.disisot.app.data.settings.SoundSettings
+import com.disisot.app.domain.practice.SoundTimeline
+import com.disisot.app.domain.rhythm.LessonRhythm
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.disisot.app.domain.model.PoseLandmark
 import com.disisot.app.domain.practice.DetectedPose
 import com.disisot.app.domain.practice.FramingStatus
@@ -66,13 +72,44 @@ class PracticeViewModelTest {
         fun emit(pose: DetectedPose?) = current!!.onResult(pose)
     }
 
-    private class FakeCountSound : CountSound {
-        var prepared = false
+    /** Audio de mentira: guarda lo que el ViewModel le pide. [played]: los números de la cuenta. */
+    private class FakePracticeAudio : PracticeAudio {
+        var rhythm: LessonRhythm? = null
+        val prepared get() = rhythm != null
         val played = mutableListOf<Int>()
+        val timelines = mutableListOf<SoundTimeline>()
+        var mix: MixSettings? = null
+        var offsets: Map<String, Int> = emptyMap()
+        var started = 0
+        var stopped = 0
         var closed = false
-        override fun prepare() { prepared = true }
-        override fun play(count: Int) { played += count }
+        override var musicReady = false
+        override var startLeadMs = 0L
+        override var onInterrupted: (() -> Unit)? = null
+        override fun prepare(rhythm: LessonRhythm, bpm: Int, countsPerCycle: Int) { this.rhythm = rhythm }
+        override fun setSettings(settings: MixSettings) { mix = settings }
+        override fun setLatencyOffsets(offsets: Map<String, Int>) { this.offsets = offsets }
+        override fun update(timeline: SoundTimeline, cue: Int?) {
+            if (timelines.lastOrNull() != timeline) timelines += timeline
+            cue?.let(played::add)
+        }
+        override fun start() { started++ }
+        override fun stop() { stopped++ }
         override fun close() { closed = true }
+    }
+
+    private class FakeSoundPreferences : SoundPreferences {
+        override val settings = MutableStateFlow(SoundSettings())
+        private fun change(transform: (MixSettings) -> MixSettings) {
+            settings.value = settings.value.copy(mix = transform(settings.value.mix))
+        }
+        override suspend fun setMusic(enabled: Boolean) = change { it.copy(music = enabled) }
+        override suspend fun setVoice(enabled: Boolean) = change { it.copy(voice = enabled) }
+        override suspend fun setMusicVolume(volume: Float) = change { it.copy(musicVolume = volume) }
+        override suspend fun setVoiceVolume(volume: Float) = change { it.copy(voiceVolume = volume) }
+        override suspend fun setLatencyOffset(outputKey: String, offsetMs: Int) {
+            settings.value = settings.value.copy(latencyOffsets = settings.value.latencyOffsets + (outputKey to offsetMs))
+        }
     }
 
     private val lesson = LessonParser().parseLesson(lessonJson(id = "uno"), "lessons/uno")
@@ -81,7 +118,8 @@ class PracticeViewModelTest {
         lessons = mapOf("uno" to lesson),
     )
     private val detector = FakePoseDetector()
-    private val sound = FakeCountSound()
+    private val sound = FakePracticeAudio()
+    private val soundPreferences = FakeSoundPreferences()
     private val logs = mutableListOf<String>()
     private var now = 0L
     private val frame = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
@@ -90,7 +128,8 @@ class PracticeViewModelTest {
         lessonId = "uno",
         repository = repository,
         detector = detector,
-        countSound = sound,
+        audio = sound,
+        soundPreferences = soundPreferences,
         clock = { now },
         log = { logs += it },
     )
@@ -286,7 +325,7 @@ class PracticeViewModelTest {
             catalogResult = Result.success(LessonCatalog(listOf(salsa.summary))),
             lessons = mapOf(salsa.id to salsa),
         )
-        return PracticeViewModel(salsa.id, repository, detector, sound, clock = { now }, log = {}).also {
+        return PracticeViewModel(salsa.id, repository, detector, sound, soundPreferences, clock = { now }, log = {}).also {
             it.onCameraRunning()
             detector.ready(PoseModel.FULL)
         }
@@ -484,7 +523,7 @@ class PracticeViewModelTest {
     @Test
     fun `si la leccion no carga lo dice y no arranca nada`() {
         val repository = FakeLessonRepository(catalogResult = Result.success(LessonCatalog(emptyList())))
-        val vm = PracticeViewModel("no-existe", repository, detector, sound, clock = { now }, log = {})
+        val vm = PracticeViewModel("no-existe", repository, detector, sound, soundPreferences, clock = { now }, log = {})
         vm.onDisplayFrame()
         assertTrue(vm.state.value.lessonFailed)
         assertNull(vm.ghost.value)
@@ -492,7 +531,7 @@ class PracticeViewModelTest {
     }
 
     @Test
-    fun `al cerrar la pantalla libera la voz`() {
+    fun `al cerrar la pantalla libera el audio`() {
         val store = ViewModelStore()
         ViewModelProvider.create(store, viewModelFactory { initializer { newViewModel() } })[PracticeViewModel::class]
         store.clear()
@@ -571,5 +610,111 @@ class PracticeViewModelTest {
         assertTrue(vm.state.value.lowLight)
         vm.run(durationMs = 5_000, cameraFps = 30, poseFps = 30)
         assertFalse(vm.state.value.lowLight)
+    }
+
+    // --- Fase 6: música ---
+
+    @Test
+    fun `prepara el ritmo de la leccion y abre y suelta el audio con la pantalla`() {
+        val vm = sessionViewModel()
+        assertEquals(salsa.rhythm, sound.rhythm)
+        assertEquals(MixSettings(), sound.mix)
+        vm.onStart()
+        assertEquals(1, sound.started)
+        vm.onStop()
+        assertEquals(1, sound.stopped)
+    }
+
+    @Test
+    fun `con musica la entrada dura una vuelta y el audio sigue el reloj de la sesion`() {
+        sound.musicReady = true
+        val vm = sessionViewModel()
+        vm.dance(1_700)
+        assertEquals(SessionPhase.COUNT_IN, vm.state.value.session.phase)
+        assertEquals(1, vm.state.value.session.count)
+        assertTrue("los primeros 4 tiempos son solo ritmo", sound.played.isEmpty())
+        vm.dance(4_800)
+        assertEquals(SessionPhase.DANCING, vm.state.value.session.phase)
+        assertEquals(listOf(5, 6, 7, 8, 1), sound.played)
+
+        val line = sound.timelines.last()
+        assertTrue(line.running)
+        assertEquals(-4_800L, line.musicFromMs)
+        assertEquals(-2_400L, line.voiceFromMs)
+        assertEquals(vm.snapshot.value!!.elapsedMs.toDouble(), line.elapsedAt(now.toDouble()), 20.0)
+    }
+
+    @Test
+    fun `sin musica la entrada vuelve a ser de cuatro tiempos y queda guardado`() {
+        sound.musicReady = true
+        val vm = sessionViewModel()
+        vm.setMusic(false)
+        assertFalse(vm.state.value.sound.music)
+        assertFalse(sound.mix!!.music)
+        assertFalse(soundPreferences.settings.value.mix.music)
+        vm.dance(1_700)
+        assertEquals(5, vm.state.value.session.count)
+        assertEquals(-2_400L, sound.timelines.last().musicFromMs)
+    }
+
+    @Test
+    fun `si la musica no esta lista la entrada es la de siempre`() {
+        sound.musicReady = false
+        val vm = sessionViewModel()
+        vm.dance(1_700)
+        assertEquals(5, vm.state.value.session.count)
+    }
+
+    @Test
+    fun `el reloj arranca con el adelanto del audio para no perder el primer golpe`() {
+        sound.musicReady = true
+        sound.startLeadMs = 120
+        val vm = sessionViewModel()
+        vm.dance(1_700)
+        val line = sound.timelines.last { it.running }
+        val startedAt = line.anchorRealMs - 120
+        assertTrue(startedAt in (now - 1_700)..now)
+        assertEquals(-4_800L, line.anchorElapsedMs)
+    }
+
+    @Test
+    fun `una llamada pausa la practica y no se reanuda sola`() {
+        val vm = sessionViewModel()
+        vm.untilDancing()
+        sound.onInterrupted!!.invoke()
+        assertEquals(SessionPhase.PAUSED, vm.state.value.session.phase)
+        assertFalse(sound.timelines.last().running)
+        vm.dance(3_000)
+        assertEquals(SessionPhase.PAUSED, vm.state.value.session.phase)
+    }
+
+    @Test
+    fun `el panel sonido cambia al instante y guarda el volumen al soltar`() {
+        val vm = sessionViewModel()
+        assertFalse(vm.state.value.soundPanelVisible)
+        vm.toggleSoundPanel()
+        assertTrue(vm.state.value.soundPanelVisible)
+
+        vm.setMusicVolume(0.3f)
+        vm.setMusicVolume(0.35f)
+        assertEquals(0.35f, vm.state.value.sound.musicVolume)
+        assertEquals(0.35f, sound.mix!!.musicVolume)
+        assertEquals("se guarda al soltar", MixSettings.DEFAULT_MUSIC_VOLUME, soundPreferences.settings.value.mix.musicVolume)
+        vm.onSoundChangeFinished()
+        assertEquals(0.35f, soundPreferences.settings.value.mix.musicVolume)
+
+        vm.setVoice(false)
+        assertFalse(soundPreferences.settings.value.mix.voice)
+        vm.setVoiceVolume(1.4f)
+        assertEquals(1f, vm.state.value.sound.voiceVolume)
+    }
+
+    @Test
+    fun `los ajustes guardados llegan al audio`() {
+        soundPreferences.settings.value = SoundSettings(MixSettings(music = false, voiceVolume = 0.5f), mapOf("2:JBL" to 180))
+        val vm = sessionViewModel()
+        assertEquals(MixSettings(music = false, voiceVolume = 0.5f), vm.state.value.sound)
+        assertEquals(MixSettings(music = false, voiceVolume = 0.5f), sound.mix)
+        assertEquals(mapOf("2:JBL" to 180), sound.offsets)
     }
 }

@@ -1,6 +1,8 @@
 package com.disisot.app.data.lesson
 
 import com.disisot.app.domain.floor.FeetPosition
+import com.disisot.app.domain.rhythm.Clave
+import com.disisot.app.domain.rhythm.LessonRhythm
 import com.disisot.app.domain.floor.FloorPlan
 import com.disisot.app.domain.floor.FloorPoint
 import com.disisot.app.domain.floor.FloorStep
@@ -80,7 +82,16 @@ class LessonParser {
             fps = dto.fps,
             frames = frames,
             floor = dto.floor?.let { toFloorPlan(it, summary.countsPerCycle) },
+            rhythm = dto.rhythm?.let(::toRhythm) ?: LessonRhythm.defaultFor(summary.style),
         )
+    }
+
+    private fun toRhythm(dto: RhythmDto): LessonRhythm {
+        if (dto.pattern !in LessonRhythm.KNOWN_PATTERNS) {
+            fail("rhythm.pattern \"${dto.pattern}\" no existe; usa ${LessonRhythm.KNOWN_PATTERNS.joinToString(" o ") { "\"$it\"" }}")
+        }
+        val clave = Clave.parse(dto.clave) ?: fail("rhythm.clave debe ser \"2-3\" o \"3-2\" (es \"${dto.clave}\")")
+        return LessonRhythm(dto.pattern, clave)
     }
 
     private fun toFloorPlan(dto: FloorDto, countsPerCycle: Int): FloorPlan {

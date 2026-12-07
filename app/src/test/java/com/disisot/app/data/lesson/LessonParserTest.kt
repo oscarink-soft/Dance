@@ -5,6 +5,8 @@ import com.disisot.app.domain.floor.FloorStep
 import com.disisot.app.domain.floor.Foot
 import com.disisot.app.domain.model.LessonLevel
 import com.disisot.app.domain.model.PoseLandmark
+import com.disisot.app.domain.rhythm.Clave
+import com.disisot.app.domain.rhythm.LessonRhythm
 import com.disisot.app.testing.lessonJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -168,5 +170,24 @@ class LessonParserTest {
             parser.parseLesson(lessonJson(extra = floor("""{"count": 1, "foot": "left", "to": [-8, 16]}""")), "f")
         }
         assertTrue(error.message!!.contains("pie left queda en [-8, 16] y empezó en [-8, 0]"))
+    }
+
+    @Test
+    fun `lee el ritmo y si falta usa el del estilo`() {
+        val salsa = parser.parseLesson(lessonJson(extra = "\"rhythm\": {\"pattern\": \"salsa\", \"clave\": \"3-2\"},"), "f")
+        assertEquals(LessonRhythm("salsa", Clave.SON_3_2), salsa.rhythm)
+        val bare = parser.parseLesson(lessonJson(), "f")
+        assertEquals(LessonRhythm.defaultFor(bare.summary.style), bare.rhythm)
+        val noClave = parser.parseLesson(lessonJson(extra = "\"rhythm\": {\"pattern\": \"salsa\"},"), "f")
+        assertEquals(Clave.SON_2_3, noClave.rhythm.clave)
+    }
+
+    @Test
+    fun `rechaza un ritmo desconocido o una clave mal escrita`() {
+        fun message(rhythm: String) = assertThrows(LessonFormatException::class.java) {
+            parser.parseLesson(lessonJson(extra = "\"rhythm\": $rhythm,"), "f")
+        }.message!!
+        assertTrue(message("""{"pattern": "tango"}""").contains("rhythm.pattern"))
+        assertTrue(message("""{"pattern": "salsa", "clave": "2:3"}""").contains("rhythm.clave"))
     }
 }

@@ -8,9 +8,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.disisot.app.audio.CountSound
+import com.disisot.app.audio.MixSettings
+import com.disisot.app.audio.PracticeAudio
 import com.disisot.app.camera.CameraListener
 import com.disisot.app.data.lesson.LessonRepository
+import com.disisot.app.data.settings.SoundPreferences
 import com.disisot.app.domain.floor.Footwork
 import com.disisot.app.domain.floor.footworkBeat
 import com.disisot.app.domain.model.Lesson
@@ -95,11 +97,16 @@ data class PracticeUiState(
     val hudVisible: Boolean = false,
     /** false si el usuario eligió el modelo a mano: entonces no se cambia solo. */
     val autoModel: Boolean = true,
+    /** Música y voz: qué suena y a qué volumen. */
+    val sound: MixSettings = MixSettings(),
+    /** Panel Sonido abierto. */
+    val soundPanelVisible: Boolean = false,
 )
 
 /**
  * Modo espejo: recibe cuadros de la cámara, los pasa al detector, mide el rendimiento, decide si
- * el cuerpo entra completo en pantalla y lleva la sesión (cuenta, silueta del instructor, voz).
+ * el cuerpo entra completo en pantalla y lleva la sesión (cuenta, silueta del instructor, música y
+ * voz). El audio sigue al mismo reloj que la sesión ([PracticeAudio.update] en cada cuadro).
  *
  * Hilos: la cámara y el detector llaman a [onFrame] y al [PoseDetector.Listener]; la interfaz
  * llama a [onDisplayFrame] en cada cuadro de pantalla y a [tick] cada medio segundo.
@@ -108,7 +115,8 @@ class PracticeViewModel(
     private val lessonId: String,
     private val repository: LessonRepository,
     private val detector: PoseDetector,
-    private val countSound: CountSound,
+    private val audio: PracticeAudio,
+    private val soundPreferences: SoundPreferences,
     private val clock: () -> Long = SystemClock::uptimeMillis,
     private val log: (String) -> Unit = { Log.i(FPS_LOG_TAG, it) },
 ) : ViewModel(), PoseDetector.Listener, CameraListener {
@@ -167,10 +175,22 @@ class PracticeViewModel(
     @Volatile private var viewHeight = 0f
     private var lastLogMs = -1L
 
+    /** true mientras se arrastra un volumen: lo guardado no pisa lo que se está moviendo. */
+    private var soundEditing = false
+
     init {
         detector.setListener(this)
         detector.start(model)
-        countSound.prepare()
+        audio.onInterrupted = ::onAudioInterrupted
+        viewModelScope.launch {
+            soundPreferences.settings.collect { settings ->
+                audio.setLatencyOffsets(settings.latencyOffsets)
+                if (!soundEditing) {
+                    audio.setSettings(settings.mix)
+                    _state.update { it.copy(sound = settings.mix) }
+                }
+            }
+        }
         viewModelScope.launch {
             val loaded = runCatching { repository.lesson(lessonId) }.getOrNull()
             if (loaded == null) {
@@ -178,6 +198,7 @@ class PracticeViewModel(
                 return@launch
             }
             lesson = loaded
+            audio.prepare(loaded.rhythm, loaded.summary.bpm, loaded.summary.countsPerCycle)
             aligner = GhostAligner(InstructorReference.from(loaded))
             comparer = PoseComparer.forLesson(loaded)
             session = PracticeSession.forLesson(loaded)
@@ -271,9 +292,12 @@ class PracticeViewModel(
 
     fun toggleFloor() = _state.update { it.copy(floorVisible = !it.floorVisible) }
 
+    /** La pantalla se ve: se abre la salida de audio (en silencio hasta que empiece la entrada). */
+    fun onStart() = audio.start()
+
     /**
      * La pantalla dejó de verse (otra app, pantalla apagada): se detiene como si salieras del
-     * cuadro y se olvida el encuadre, que ya no es válido sin cámara.
+     * cuadro, se suelta el audio y se olvida el encuadre, que ya no es válido sin cámara.
      */
     fun onStop() {
         session?.interrupt(clock())
@@ -281,6 +305,47 @@ class PracticeViewModel(
         _pose.value = null
         _state.update { it.copy(framing = FramingStatus.NO_PERSON) }
         advance()
+        audio.stop()
+    }
+
+    /** Una llamada u otra app tomó el audio: pausa, y se retoma con el botón. */
+    private fun onAudioInterrupted() {
+        session?.pause(clock()) ?: return
+        advance()
+    }
+
+    // --- Panel Sonido ---
+
+    fun toggleSoundPanel() = _state.update { it.copy(soundPanelVisible = !it.soundPanelVisible) }
+
+    fun setMusic(enabled: Boolean) = changeSound(persist = true) { it.copy(music = enabled) }
+
+    fun setVoice(enabled: Boolean) = changeSound(persist = true) { it.copy(voice = enabled) }
+
+    /** Mientras se arrastra: suena al instante; se guarda al soltar ([onSoundChangeFinished]). */
+    fun setMusicVolume(volume: Float) = changeSound(persist = false) { it.copy(musicVolume = volume.coerceIn(0f, 1f)) }
+
+    fun setVoiceVolume(volume: Float) = changeSound(persist = false) { it.copy(voiceVolume = volume.coerceIn(0f, 1f)) }
+
+    fun onSoundChangeFinished() {
+        soundEditing = false
+        persistSound(_state.value.sound)
+    }
+
+    private inline fun changeSound(persist: Boolean, change: (MixSettings) -> MixSettings) {
+        val updated = change(_state.value.sound)
+        _state.update { it.copy(sound = updated) }
+        audio.setSettings(updated)
+        if (persist) persistSound(updated) else soundEditing = true
+    }
+
+    private fun persistSound(sound: MixSettings) {
+        viewModelScope.launch {
+            soundPreferences.setMusic(sound.music)
+            soundPreferences.setVoice(sound.voice)
+            soundPreferences.setMusicVolume(sound.musicVolume)
+            soundPreferences.setVoiceVolume(sound.voiceVolume)
+        }
     }
 
     private inline fun act(change: PracticeSession.() -> Unit) {
@@ -296,8 +361,12 @@ class PracticeViewModel(
         val canDance = current.camera == CameraStatus.RUNNING &&
             current.detector != DetectorStatus.FAILED &&
             current.framing.allowsDancing()
+        // Con música, la entrada dura una vuelta (4 tiempos de ritmo y luego "5, 6, 7, 8").
+        val withMusic = current.sound.music && audio.musicReady
+        session.setCountInBeats(if (withMusic) PracticeSession.MUSIC_COUNT_IN_BEATS else PracticeSession.SPOKEN_COUNT_IN_BEATS)
+        session.setAudioLead(audio.startLeadMs)
         val snapshot = session.update(now, canDance)
-        snapshot.cue?.let(countSound::play)
+        audio.update(session.soundTimeline(), snapshot.cue)
         _snapshot.value = snapshot
         if (lesson.floor != null) _floorBeat.value = snapshot.footworkBeat(lesson.summary.bpm)
         placeGhost(lesson, snapshot.lessonTimeMs, now)
@@ -413,7 +482,8 @@ class PracticeViewModel(
     override fun onCleared() {
         detector.setListener(null)
         detector.close()
-        countSound.close()
+        audio.onInterrupted = null
+        audio.close()
     }
 
     companion object {
@@ -427,7 +497,8 @@ class PracticeViewModel(
                     lessonId = lessonId,
                     repository = container.lessonRepository,
                     detector = container.createPoseDetector(),
-                    countSound = container.createCountSound(),
+                    audio = container.createPracticeAudio(),
+                    soundPreferences = container.soundPreferences,
                 )
             }
         }

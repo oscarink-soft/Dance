@@ -19,6 +19,7 @@ Cada lección vive en `app/src/main/assets/lessons/<carpeta>/` y tiene dos archi
   "bpm": 100,
   "countsPerCycle": 8,
   "stepCounts": [1, 2, 3, 5, 6, 7],
+  "rhythm": { "pattern": "salsa", "clave": "2-3" },
   "firstCountMs": 0,
   "video": { "file": "video.mp4", "width": 720, "height": 1280, "mirrored": false },
   "source": { "kind": "synthetic" },
@@ -44,6 +45,7 @@ Cada lección vive en `app/src/main/assets/lessons/<carpeta>/` y tiene dos archi
 | `bpm` | sí | Tiempos por minuto a velocidad 1x (40–240). |
 | `countsPerCycle` | no | Tiempos de la cuenta (por defecto 8). |
 | `stepCounts` | no | Tiempos en los que se da un paso; los demás son pausas. Por defecto `[1,2,3,5,6,7]`. |
+| `rhythm` | no | Música que la app toca durante la práctica (ver abajo). Por defecto, salsa con clave 2-3 si `style` es `salsa`, y si no, una campana en cada tiempo. |
 | `firstCountMs` | no | Milisegundo del video en el que suena el tiempo 1. |
 | `video.file` | sí | Nombre del video dentro de la carpeta. |
 | `video.width`, `video.height` | sí | Tamaño del video en píxeles. Hacen falta para calcular ángulos reales a partir de coordenadas normalizadas. |
@@ -99,8 +101,20 @@ La vista de frente casi no deja ver si un pie va hacia adelante o hacia atrás. 
 - Al terminar la cuenta, cada pie debe volver a su posición de `start` (con 1 cm de tolerancia), para que el paso se repita sin saltos.
 - En la app, el pie viaja durante el tiempo anterior al suyo y cae justo en su número, igual que en el video.
 
+## Música de la práctica (`rhythm`)
+
+La app genera el ritmo en el teléfono, sin archivos de audio, y lo sincroniza con la cuenta. `rhythm` elige cuál:
+
+```json
+"rhythm": { "pattern": "salsa", "clave": "2-3" }
+```
+
+- `pattern`: `salsa` (clave, campana, conga y bajo) o `beat` (solo una campana en cada tiempo, con acento en 1 y 5).
+- `clave`: `2-3` o `3-2`, el sentido de la clave en la salsa. Por defecto `2-3`. En `beat` no se usa.
+- El tempo es el `bpm` de la lección; a 0.75x o 0.5x la música va igual de lenta.
+
 ## Validación
 
-Al cargar, la app comprueba la versión, el rango de `bpm`, que cada cuadro tenga 132 valores, que los tiempos avancen y, si hay `floor`, que sus pasos sean válidos y cierren el ciclo. Si algo falla, la lección no aparece en la lista y al final se muestra la carpeta y el motivo.
+Al cargar, la app comprueba la versión, el rango de `bpm`, que cada cuadro tenga 132 valores, que los tiempos avancen, si hay `rhythm`, que el patrón y la clave existan y, si hay `floor`, que sus pasos sean válidos y cierren el ciclo. Si algo falla, la lección no aparece en la lista y al final se muestra la carpeta y el motivo.
 
 Los campos desconocidos se ignoran, así que el formato puede crecer sin romper versiones anteriores de la app.

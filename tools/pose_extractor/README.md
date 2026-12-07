@@ -49,6 +49,7 @@ Otras opciones:
 | `--cycle N` | Recortar la vuelta N (1 = la que empieza en `--first-count`) en lugar de la que elige el script. |
 | `--start`, `--end` | Analizar solo ese tramo del video (segundos). Útil si el video tiene explicación antes o después. |
 | `--mirrored` | El video está espejado (grabado con la cámara frontal). Cada cuadro se voltea antes de detectar, así la izquierda y la derecha son las de la persona. El video se guarda tal cual, con `"mirrored": true`. |
+| `--clave 3-2` | Sentido de la clave en la música que toca la app (`2-3` o `3-2`; por defecto `2-3`). Solo con `--style salsa`, que escribe `"rhythm": {"pattern": "salsa", "clave": …}`. |
 | `--step-counts 1,2,3,5,6,7` | Tiempos con paso, si no quieres los que salen de la vista superior. |
 | `--floor pasos.json` | Usar una vista superior escrita a mano (un objeto `floor`, o un `lesson.json` del que se toma el suyo). |
 | `--no-floor` | No incluir la vista superior. |

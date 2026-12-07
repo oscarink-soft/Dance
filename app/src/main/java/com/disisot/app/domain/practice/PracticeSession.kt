@@ -6,7 +6,10 @@ enum class SessionPhase {
     /** Esperando a que la persona entre completa al cuadro. Arranca sola al verla 1 s. */
     WAITING,
 
-    /** Entrada "5, 6, 7, 8" al tempo de la lección, antes del 1. */
+    /**
+     * Entrada antes del 1, al tempo de la lección: "5, 6, 7, 8". Con música son 8 tiempos: 4 de
+     * ritmo solo y luego la voz cuenta "5, 6, 7, 8" encima.
+     */
     COUNT_IN,
 
     DANCING,
@@ -53,7 +56,7 @@ class PracticeSession(
     private val firstCountMs: Long,
     private val loopMs: Long,
     private val laps: Int = DEFAULT_LAPS,
-    private val countInBeats: Int = 4,
+    countInBeats: Int = SPOKEN_COUNT_IN_BEATS,
     private val startHoldMs: Long = 1_000L,
     private val leaveGraceMs: Long = 2_000L,
     /** Adelanto de la voz, en ms reales, para compensar la latencia de audio. */
@@ -66,8 +69,22 @@ class PracticeSession(
     var loop: Boolean = false
         private set
 
+    /** Tiempos de la entrada: 4 sin música, 8 con música. Rige desde la próxima entrada. */
+    var countInBeats: Int = countInBeats
+        private set
+
+    /**
+     * Cuánto después de "ahora" arranca el reloj al empezar una entrada: el tiempo que tarda en
+     * oírse lo que el audio escribe en este momento. Así el primer golpe de la entrada no se pierde.
+     */
+    var audioLeadMs: Long = 0L
+        private set
+
     /** Tiempo (ms de lección desde el primer 1) donde retoma: siempre al inicio de un compás. */
     private var resumeElapsedMs = 0L
+    private var countInStartMs = 0L
+    private var voiceFromBeat = 0L
+    private var generation = 0
     private var interrupted = false
     private var inFrameSinceMs = -1L
     private var outOfFrameSinceMs = -1L
@@ -78,6 +95,47 @@ class PracticeSession(
     }
 
     fun setSpeed(speed: Float, nowMs: Long) = clock.setSpeed(speed, nowMs)
+
+    fun setCountInBeats(beats: Int) {
+        require(beats >= 1) { "La entrada necesita al menos un tiempo" }
+        countInBeats = beats
+    }
+
+    fun setAudioLead(ms: Long) {
+        audioLeadMs = ms.coerceIn(0L, MAX_AUDIO_LEAD_MS)
+    }
+
+    /**
+     * Pausa por algo externo (una llamada, otra app que toma el audio): como el botón de pausa,
+     * pero nunca reanuda. Se retoma con el botón, desde el inicio del compás.
+     */
+    fun pause(nowMs: Long) {
+        when (phase) {
+            SessionPhase.COUNT_IN, SessionPhase.DANCING -> {
+                rememberBarStart(nowMs)
+                clock.pause(nowMs)
+                phase = SessionPhase.PAUSED
+            }
+            SessionPhase.WAITING -> phase = SessionPhase.PAUSED
+            SessionPhase.PAUSED, SessionPhase.FINISHED -> Unit
+        }
+    }
+
+    /** El reloj de la sesión para el audio: qué tiempo de la lección suena en cada instante. */
+    fun soundTimeline(): SoundTimeline {
+        val running = clock.isRunning && (phase == SessionPhase.COUNT_IN || phase == SessionPhase.DANCING)
+        return SoundTimeline(
+            generation = generation,
+            running = running,
+            anchorRealMs = clock.anchorRealMs,
+            anchorElapsedMs = clock.anchorPositionMs,
+            speed = clock.speed,
+            musicFromMs = countInStartMs,
+            voiceFromMs = beatStartMs(voiceFromBeat),
+            endMs = if (loop) null else laps * loopMs,
+            finished = phase == SessionPhase.FINISHED,
+        )
+    }
 
     /** Botón de pausa: pausa, o vuelve a esperar al usuario (que arranca con la entrada). */
     fun togglePause(nowMs: Long) {
@@ -180,16 +238,22 @@ class PracticeSession(
         val beat = beatIndex(elapsed + leadLessonMs)
         if (beat <= lastCueBeat) return null
         lastCueBeat = beat
+        // Con la entrada larga, los primeros tiempos son solo ritmo: la voz dice "5, 6, 7, 8".
+        if (beat < voiceFromBeat) return null
         return Math.floorMod(beat, countsPerCycle.toLong()).toInt() + 1
     }
 
     private fun startCountIn(nowMs: Long) {
-        val firstBeat = beatIndex(resumeElapsedMs) - countInBeats
+        val resumeBeat = beatIndex(resumeElapsedMs)
+        val firstBeat = resumeBeat - countInBeats
         val start = beatStartMs(firstBeat)
         // El tiempo -1 hace que el primer número de la entrada suene justo al empezar.
         lastCueBeat = firstBeat - 1
+        voiceFromBeat = resumeBeat - minOf(countInBeats, SPOKEN_COUNT_IN_BEATS)
+        countInStartMs = start
         interrupted = false
-        clock.start(nowMs, start)
+        generation++
+        clock.start(nowMs + audioLeadMs, start)
         phase = SessionPhase.COUNT_IN
     }
 
@@ -225,6 +289,15 @@ class PracticeSession(
 
     companion object {
         const val DEFAULT_LAPS = 4
+
+        /** La entrada hablada: "5, 6, 7, 8". */
+        const val SPOKEN_COUNT_IN_BEATS = 4
+
+        /** Con música, la entrada dura una vuelta: 4 tiempos de ritmo y luego "5, 6, 7, 8". */
+        const val MUSIC_COUNT_IN_BEATS = 8
+
+        /** Ni una bocina Bluetooth lenta tarda más que esto. */
+        const val MAX_AUDIO_LEAD_MS = 600L
 
         fun forLesson(lesson: Lesson): PracticeSession = PracticeSession(
             bpm = lesson.summary.bpm,

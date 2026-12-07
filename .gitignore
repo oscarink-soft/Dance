@@ -16,3 +16,6 @@ __pycache__/
 
 # SO
 .DS_Store
+
+# Muestras de audio para revisar el ritmo (se generan con RhythmSamplesRender)
+muestras-audio/

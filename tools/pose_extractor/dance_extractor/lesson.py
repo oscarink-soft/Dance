@@ -23,6 +23,10 @@ FLOOR_LIMIT_CM = 300
 FLOOR_CLOSE_CM = 1.0
 ID_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 DEFAULT_STEP_COUNTS = [1, 2, 3, 5, 6, 7]
+SALSA = "salsa"
+RHYTHM_PATTERNS = (SALSA, "beat")
+CLAVES = ("2-3", "3-2")
+DEFAULT_CLAVE = "2-3"
 
 
 @dataclass
@@ -35,6 +39,7 @@ class LessonMeta:
     level: str = "beginner"
     order: int = 100
     counts: int = 8
+    clave: str = DEFAULT_CLAVE  # sentido de la clave del ritmo de salsa que toca la app
 
 
 def frame_values(pose: np.ndarray) -> list[float]:
@@ -78,6 +83,9 @@ def build_lesson(
         "source": source,
         "fps": fps,
     }
+    if meta.style == SALSA:
+        # Sin este campo la app igual toca salsa en 2-3; se escribe para que quede a la vista.
+        lesson["rhythm"] = {"pattern": SALSA, "clave": meta.clave}
     if floor is not None:
         lesson["floor"] = floor
     lesson["frames"] = [{"t": t, "p": frame_values(pose)} for t, pose in zip(times_ms, poses)]
@@ -198,9 +206,24 @@ def validate_lesson(lesson: dict) -> list[str]:
                 errors.append(f"los tiempos deben ser crecientes: el cuadro {index} (t={t}) no avanza")
                 break
             previous = t
+    if lesson.get("rhythm") is not None:
+        _validate_rhythm(lesson["rhythm"], errors)
     if lesson.get("floor") is not None:
         _validate_floor(lesson["floor"], counts, errors)
     return errors
+
+
+def _validate_rhythm(rhythm, errors: list[str]) -> None:
+    if not isinstance(rhythm, dict) or not isinstance(rhythm.get("pattern"), str):
+        errors.append("rhythm necesita pattern (por ejemplo {\"pattern\": \"salsa\", \"clave\": \"2-3\"})")
+        return
+    pattern = rhythm["pattern"]
+    if pattern not in RHYTHM_PATTERNS:
+        known = " o ".join(f'"{p}"' for p in RHYTHM_PATTERNS)
+        errors.append(f"rhythm.pattern \"{pattern}\" no existe; usa {known}")
+    clave = rhythm.get("clave", DEFAULT_CLAVE)
+    if not isinstance(clave, str) or clave.strip() not in CLAVES:
+        errors.append(f"rhythm.clave debe ser \"2-3\" o \"3-2\" (es \"{clave}\")")
 
 
 def validate_id(value: str) -> str | None:

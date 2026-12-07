@@ -132,13 +132,14 @@ private fun PracticeCameraRoute(lessonId: String, onBack: () -> Unit, modifier: 
     PracticeWindowEffect()
     LaunchedEffect(viewModel, lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.onStart()
             launch {
                 while (true) {
                     delay(TICK_MS)
                     viewModel.tick()
                 }
             }
-            // La cuenta, la voz y la silueta avanzan con cada cuadro de pantalla.
+            // La cuenta, el audio y la silueta avanzan con cada cuadro de pantalla.
             try {
                 while (true) withFrameMillis { viewModel.onDisplayFrame() }
             } finally {

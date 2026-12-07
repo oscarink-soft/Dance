@@ -38,11 +38,20 @@ class ValidateLessonTest(unittest.TestCase):
             "la lección no tiene cuadros": minimal_lesson(frames=[]),
             "el cuadro 1 tiene 4 valores": minimal_lesson(frames=[{"t": 0, "p": [0.5] * 132}, {"t": 40, "p": [0.5] * 4}]),
             "el cuadro 1 (t=0) no avanza": minimal_lesson(frames=[{"t": 0, "p": [0.5] * 132}, {"t": 0, "p": [0.5] * 132}]),
+            "rhythm.pattern \"son\" no existe; usa \"salsa\" o \"beat\"": minimal_lesson(rhythm={"pattern": "son"}),
+            "rhythm.clave debe ser \"2-3\" o \"3-2\" (es \"23\")": minimal_lesson(rhythm={"pattern": "salsa", "clave": "23"}),
+            "rhythm necesita pattern": minimal_lesson(rhythm={"clave": "2-3"}),
         }
         for expected, lesson in cases.items():
             with self.subTest(expected=expected):
                 errors = validate_lesson(lesson)
                 self.assertTrue(any(expected in e for e in errors), errors)
+
+    def test_el_ritmo_es_opcional_y_la_clave_por_defecto_es_2_3(self):
+        self.assertEqual([], validate_lesson(minimal_lesson(rhythm={"pattern": "salsa"})))
+        self.assertEqual([], validate_lesson(minimal_lesson(rhythm={"pattern": "salsa", "clave": " 3-2 "})))
+        self.assertEqual([], validate_lesson(minimal_lesson(rhythm={"pattern": "beat"})))
+        self.assertEqual([], validate_lesson(minimal_lesson(rhythm=None)))
 
     def test_revisa_los_pasos_vistos_desde_arriba(self):
         not_closing = {"start": FORWARD_BACK["start"], "steps": [{"count": 1, "foot": "left", "to": [-8, 16]}]}
@@ -80,6 +89,19 @@ class BuildLessonTest(unittest.TestCase):
             path = Path(folder) / "salsa-prueba" / "lesson.json"
             write_lesson(lesson, path)
             self.assertEqual(lesson, json.loads(path.read_text(encoding="utf-8")))
+
+    def test_escribe_el_ritmo_de_salsa_con_su_clave(self):
+        poses = np.zeros((2, 33, 4))
+        args = dict(poses=poses, times_ms=[0, 33], video_file="video.mp4", video_size=(720, 1280), mirrored=False,
+                    fps=30, step_counts=[1, 5], floor=None, source={"kind": "mediapipe"})
+        salsa = build_lesson(LessonMeta(id="salsa-prueba", title={"es": "Prueba"}, bpm=100), **args)
+        self.assertEqual({"pattern": "salsa", "clave": "2-3"}, salsa["rhythm"])
+        tres_dos = build_lesson(LessonMeta(id="salsa-prueba", title={"es": "Prueba"}, bpm=100, clave="3-2"), **args)
+        self.assertEqual({"pattern": "salsa", "clave": "3-2"}, tres_dos["rhythm"])
+        self.assertEqual([], validate_lesson(tres_dos))
+        # Otro estilo: sin campo; la app toca una campana en cada tiempo.
+        bachata = build_lesson(LessonMeta(id="bachata-prueba", title={"es": "Prueba"}, bpm=120, style="bachata"), **args)
+        self.assertNotIn("rhythm", bachata)
 
     def test_no_escribe_menos_cero(self):
         pose = np.zeros((33, 4))
