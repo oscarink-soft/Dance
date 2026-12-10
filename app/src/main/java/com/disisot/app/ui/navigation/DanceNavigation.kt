@@ -11,6 +11,7 @@ import com.disisot.app.ui.lessondetail.LessonDetailRoute
 import com.disisot.app.ui.lessons.LessonListRoute
 import com.disisot.app.ui.practice.PracticeRoute
 import com.disisot.app.ui.settings.SettingsRoute
+import com.disisot.app.ui.sound.SoundSyncRoute
 import kotlinx.serialization.Serializable
 
 /** Destinos de la app. Se serializan para sobrevivir a cambios de configuración y a la muerte del proceso. */
@@ -25,6 +26,9 @@ data class PracticeKey(val lessonId: String) : NavKey
 
 @Serializable
 data object SettingsKey : NavKey
+
+@Serializable
+data object SoundSyncKey : NavKey
 
 @Composable
 fun DanceNavDisplay() {
@@ -53,10 +57,17 @@ fun DanceNavDisplay() {
                 )
             }
             entry<PracticeKey> { key ->
-                PracticeRoute(lessonId = key.lessonId, onBack = pop)
+                PracticeRoute(
+                    lessonId = key.lessonId,
+                    onBack = pop,
+                    onOpenSoundSync = { backStack.add(SoundSyncKey) },
+                )
             }
             entry<SettingsKey> {
-                SettingsRoute(onBack = pop)
+                SettingsRoute(onBack = pop, onOpenSoundSync = { backStack.add(SoundSyncKey) })
+            }
+            entry<SoundSyncKey> {
+                SoundSyncRoute(onBack = pop)
             }
         },
     )

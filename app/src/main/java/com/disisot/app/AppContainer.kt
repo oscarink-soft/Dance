@@ -2,7 +2,9 @@ package com.disisot.app
 
 import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
+import com.disisot.app.audio.CalibrationSound
 import com.disisot.app.audio.PracticeAudio
+import com.disisot.app.audio.StreamCalibrationSound
 import com.disisot.app.audio.StreamPracticeAudio
 import com.disisot.app.data.lesson.AndroidAssetSource
 import com.disisot.app.data.lesson.AssetLessonRepository
@@ -37,4 +39,6 @@ class AppContainer(context: Context) {
 
     /** Música y cuenta de una práctica. Se libera al cerrar la práctica. */
     fun createPracticeAudio(): PracticeAudio = StreamPracticeAudio(appContext)
+
+    fun createCalibrationSound(): CalibrationSound = StreamCalibrationSound(appContext)
 }

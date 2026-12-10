@@ -83,11 +83,11 @@ import kotlinx.coroutines.launch
 
 /** Modo espejo. Siempre en tema oscuro: la cámara ocupa toda la pantalla. */
 @Composable
-fun PracticeRoute(lessonId: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PracticeRoute(lessonId: String, onBack: () -> Unit, modifier: Modifier = Modifier, onOpenSoundSync: () -> Unit = {}) {
     DanceTheme(darkTheme = true) {
         val permission = rememberCameraPermissionState()
         if (permission.status == CameraPermission.GRANTED) {
-            PracticeCameraRoute(lessonId, onBack, modifier)
+            PracticeCameraRoute(lessonId, onBack, onOpenSoundSync, modifier)
         } else {
             CameraPermissionScreen(
                 blocked = permission.status == CameraPermission.BLOCKED,
@@ -101,7 +101,7 @@ fun PracticeRoute(lessonId: String, onBack: () -> Unit, modifier: Modifier = Mod
 }
 
 @Composable
-private fun PracticeCameraRoute(lessonId: String, onBack: () -> Unit, modifier: Modifier) {
+private fun PracticeCameraRoute(lessonId: String, onBack: () -> Unit, onOpenSoundSync: () -> Unit, modifier: Modifier) {
     val viewModel: PracticeViewModel = viewModel(
         factory = PracticeViewModel.factory(lessonId),
     )
@@ -150,7 +150,7 @@ private fun PracticeCameraRoute(lessonId: String, onBack: () -> Unit, modifier: 
         }
     }
 
-    val actions = remember(viewModel, onBack) {
+    val actions = remember(viewModel, onBack, onOpenSoundSync) {
         PracticeActions(
             onBack = onBack,
             onToggleHud = viewModel::toggleHud,
@@ -163,6 +163,15 @@ private fun PracticeCameraRoute(lessonId: String, onBack: () -> Unit, modifier: 
             onToggleVideo = viewModel::toggleVideo,
             onToggleFloor = viewModel::toggleFloor,
             onRestart = viewModel::restart,
+            onToggleSound = viewModel::toggleSoundPanel,
+            sound = SoundPanelActions(
+                onMusic = viewModel::setMusic,
+                onVoice = viewModel::setVoice,
+                onMusicVolume = viewModel::setMusicVolume,
+                onVoiceVolume = viewModel::setVoiceVolume,
+                onChangeFinished = viewModel::onSoundChangeFinished,
+                onOpenSync = onOpenSoundSync,
+            ),
         )
     }
     val surfaceRequest by camera.surfaceRequest.collectAsStateWithLifecycle()
@@ -217,6 +226,8 @@ class PracticeActions(
     val onToggleVideo: () -> Unit = {},
     val onToggleFloor: () -> Unit = {},
     val onRestart: () -> Unit = {},
+    val onToggleSound: () -> Unit = {},
+    val sound: SoundPanelActions = SoundPanelActions(),
 )
 
 /**
@@ -432,6 +443,7 @@ fun PracticeContent(
             showControls = !controlsHidden,
             large = large,
             wide = wide,
+            short = maxHeight < 500.dp,
             actions = actions,
             onTouched = touched,
             modifier = Modifier
@@ -451,6 +463,7 @@ private fun BottomPanel(
     showControls: Boolean,
     large: Boolean,
     wide: Boolean,
+    short: Boolean,
     actions: PracticeActions,
     onTouched: () -> Unit,
     modifier: Modifier = Modifier,
@@ -459,13 +472,17 @@ private fun BottomPanel(
     val session = state.session
     val horizontal = if (large) Spacing.screenWide else Spacing.screen
     val blocked = state.lessonFailed || state.detector == DetectorStatus.FAILED
+    val controlsShown = showControls && !blocked && session.phase != SessionPhase.FINISHED
+    // En una pantalla baja (teléfono acostado) no caben la cuenta, el panel Sonido y los controles:
+    // mientras se ajusta el sonido se oculta la cuenta (la voz sigue contando).
+    val statusShown = !(short && controlsShown && state.soundPanelVisible)
     Column(
         modifier
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))))
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
             .padding(start = horizontal, end = horizontal, top = Spacing.huge, bottom = if (large) Spacing.xl else Spacing.lg),
     ) {
-        when {
+        if (statusShown) when {
             state.lessonFailed -> StatusBanner(
                 title = stringResource(R.string.detail_error),
                 body = stringResource(R.string.lesson_failed_body),
@@ -498,7 +515,25 @@ private fun BottomPanel(
             )
             else -> WaitingBanner(state.framing, interrupted = session.interrupted)
         }
-        if (showControls && !blocked && session.phase != SessionPhase.FINISHED) {
+        if (controlsShown) {
+            if (state.soundPanelVisible) {
+                if (statusShown) Spacer(Modifier.height(if (large) Spacing.xl else Spacing.lg))
+                val sound = actions.sound
+                SoundPanel(
+                    sound = state.sound,
+                    large = large,
+                    // Cada cambio reinicia la espera para ocultar los controles.
+                    actions = SoundPanelActions(
+                        onMusic = { onTouched(); sound.onMusic(it) },
+                        onVoice = { onTouched(); sound.onVoice(it) },
+                        onMusicVolume = { onTouched(); sound.onMusicVolume(it) },
+                        onVoiceVolume = { onTouched(); sound.onVoiceVolume(it) },
+                        onChangeFinished = sound.onChangeFinished,
+                        onOpenSync = sound.onOpenSync,
+                    ),
+                    sideBySide = wide,
+                )
+            }
             Spacer(Modifier.height(if (large) Spacing.xl else Spacing.lg))
             PracticeControls(
                 session = session,
@@ -511,6 +546,8 @@ private fun BottomPanel(
                 floorAvailable = state.footwork != null,
                 floorVisible = state.floorVisible,
                 onToggleFloor = { onTouched(); actions.onToggleFloor() },
+                soundPanelVisible = state.soundPanelVisible,
+                onToggleSound = { onTouched(); actions.onToggleSound() },
                 large = large,
             )
         }

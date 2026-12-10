@@ -316,6 +316,7 @@ class PracticeViewModel(
         _state.update { it.copy(framing = FramingStatus.NO_PERSON) }
         advance()
         audio.stop()
+        if (soundEditing) onSoundChangeFinished()
     }
 
     /** Una llamada u otra app tomó el audio: pausa, y se retoma con el botón. */
@@ -326,7 +327,11 @@ class PracticeViewModel(
 
     // --- Panel Sonido ---
 
-    fun toggleSoundPanel() = _state.update { it.copy(soundPanelVisible = !it.soundPanelVisible) }
+    fun toggleSoundPanel() {
+        // Al cerrar el panel se guarda lo que se estaba moviendo (con el control remoto no hay "soltar").
+        if (_state.value.soundPanelVisible && soundEditing) onSoundChangeFinished()
+        _state.update { it.copy(soundPanelVisible = !it.soundPanelVisible) }
+    }
 
     fun setMusic(enabled: Boolean) = changeSound(persist = true) { it.copy(music = enabled) }
 

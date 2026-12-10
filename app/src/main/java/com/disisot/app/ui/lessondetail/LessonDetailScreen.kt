@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.disisot.app.R
+import com.disisot.app.domain.floor.FloorGrid
 import com.disisot.app.domain.floor.FloorPerspective
 import com.disisot.app.domain.floor.Footwork
 import com.disisot.app.domain.floor.beatsSinceFirstCount
@@ -69,6 +70,7 @@ import com.disisot.app.ui.levelLabel
 import com.disisot.app.ui.theme.Bricolage
 import com.disisot.app.ui.theme.DanceTheme
 import com.disisot.app.ui.theme.Spacing
+import kotlin.math.roundToInt
 
 @Composable
 fun LessonDetailRoute(
@@ -254,6 +256,7 @@ private fun DetailText(lesson: Lesson, position: Int, timeMs: Long, footwork: Fo
 private fun FloorCard(lesson: Lesson, footwork: Footwork, timeMs: Long, fillHeight: Boolean, modifier: Modifier = Modifier) {
     val beat = beatsSinceFirstCount(timeMs - lesson.firstCountMs, lesson.summary.bpm)
     val description = floorDescription(footwork)
+    val cellCm = remember(footwork) { FloorGrid.of(footwork).cellCm.roundToInt() }
     Column(
         modifier
             .clip(RoundedCornerShape(20.dp))
@@ -280,7 +283,7 @@ private fun FloorCard(lesson: Lesson, footwork: Footwork, timeMs: Long, fillHeig
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
-                text = stringResource(R.string.floor_caption),
+                text = stringResource(R.string.floor_caption, cellCm),
                 style = MaterialTheme.typography.bodySmall,
                 color = DanceTheme.colors.muted,
             )

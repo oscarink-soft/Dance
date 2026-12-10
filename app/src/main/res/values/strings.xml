@@ -46,7 +46,7 @@
     <string name="detail_preview_synthetic">Datos de ejemplo generados por computadora</string>
     <!-- Vista desde arriba -->
     <string name="floor_title">Vista desde arriba</string>
-    <string name="floor_caption">Arriba está la pantalla. Naranja: pie izquierdo. Relleno: el pie que lleva el peso.</string>
+    <string name="floor_caption">Arriba está la pantalla. Naranja: pie izquierdo. Relleno: el pie que lleva el peso. Cada cuadro mide %1$d cm.</string>
     <string name="floor_screen">Pantalla</string>
     <string name="floor_letter_left">I</string>
     <string name="floor_letter_right">D</string>
@@ -138,6 +138,8 @@
     <string name="control_video_description">Video del instructor</string>
     <string name="control_floor">Pasos</string>
     <string name="control_floor_description">Vista desde arriba de los pasos</string>
+    <string name="control_sound">Sonido</string>
+    <string name="control_sound_description">Música y voz</string>
     <string name="controls_show_description">Mostrar los controles</string>
     <string name="video_box_description">Video del instructor, sincronizado con la cuenta</string>
     <string name="lesson_failed_body">Vuelve a la lista e inténtalo de nuevo.</string>
@@ -196,4 +198,65 @@
     <string name="settings_about">Acerca de</string>
     <string name="settings_version">Versión %s</string>
     <string name="settings_fonts">Tipografías Bricolage Grotesque e Instrument Sans, con licencia SIL Open Font License 1.1.</string>
+
+    <!-- Sonido -->
+    <string name="settings_sound">Sonido</string>
+    <string name="sound_music">Música</string>
+    <string name="sound_music_description">El ritmo de la lección mientras bailas.</string>
+    <string name="sound_voice">Voz</string>
+    <string name="sound_voice_description">La cuenta en voz alta: “5, 6, 7, 8” y cada tiempo.</string>
+    <string name="sound_volume_description">Volumen de %1$s</string>
+    <string name="sound_percent">%1$d %%</string>
+    <string name="sound_sync">Sincronizar el sonido</string>
+    <string name="sound_sync_description">Si los golpes suenan antes o después de lo que ves. Hazlo una vez con cada bocina, tele o audífonos.</string>
+    <string name="sound_saved">Ajustes guardados</string>
+    <string name="sound_saved_value">%1$d ms</string>
+
+    <string name="output_phone">Bocina del teléfono</string>
+    <string name="output_wired">Audífonos con cable</string>
+    <string name="output_bluetooth">Bluetooth</string>
+    <string name="output_hdmi">Tele (HDMI)</string>
+    <string name="output_usb">Audio USB</string>
+    <string name="output_other">Otra salida</string>
+    <string name="output_named">%1$s · %2$s</string>
+
+    <!-- Sincronizar el sonido -->
+    <string name="sync_title">Sincronizar el sonido</string>
+    <string name="sync_intro">Vas a oír una clave en cada tiempo. Toca la pantalla, o presiona OK en el control remoto, justo cuando suene cada golpe.</string>
+    <string name="sync_intro_tip">Usa la bocina, tele o audífonos con los que vas a bailar: cada salida guarda su propio ajuste. Sigue el sonido, no la pantalla.</string>
+    <string name="sync_output">Salida: %1$s</string>
+    <string name="sync_current">Ajuste actual: %1$d ms</string>
+    <string name="sync_start">Empezar</string>
+    <string name="sync_tap">Toca con cada golpe</string>
+    <string name="sync_progress">%1$d de %2$d</string>
+    <string name="sync_tap_description">Zona para tocar con cada golpe de la clave</string>
+    <string name="sync_late_speaker">Tu bocina va %1$d ms atrasada; ya lo compenso.</string>
+    <string name="sync_early_speaker">Tu bocina va %1$d ms adelantada; ya lo compenso.</string>
+    <string name="sync_on_time_speaker">Tu bocina va a tiempo.</string>
+    <string name="sync_late_headphones">Tus audífonos van %1$d ms atrasados; ya lo compenso.</string>
+    <string name="sync_early_headphones">Tus audífonos van %1$d ms adelantados; ya lo compenso.</string>
+    <string name="sync_on_time_headphones">Tus audífonos van a tiempo.</string>
+    <string name="sync_late_tv">Tu tele va %1$d ms atrasada; ya lo compenso.</string>
+    <string name="sync_early_tv">Tu tele va %1$d ms adelantada; ya lo compenso.</string>
+    <string name="sync_on_time_tv">Tu tele va a tiempo.</string>
+    <!-- Bluetooth y otras salidas pueden ser bocina o audífonos: se usa su nombre. %1$s: "JBL Flip 5". -->
+    <string name="sync_late_named">%1$s va con %2$d ms de atraso; ya lo compenso.</string>
+    <string name="sync_early_named">%1$s va con %2$d ms de adelanto; ya lo compenso.</string>
+    <string name="sync_on_time_named">%1$s va a tiempo.</string>
+    <string name="sync_late_generic">El sonido va con %1$d ms de atraso; ya lo compenso.</string>
+    <string name="sync_early_generic">El sonido va con %1$d ms de adelanto; ya lo compenso.</string>
+    <string name="sync_on_time_generic">El sonido va a tiempo.</string>
+    <string name="sync_fine_title">Ajuste fino</string>
+    <string name="sync_fine_body">El círculo destella con cada golpe. Si oyes el golpe después del destello, súbelo; si lo oyes antes, bájalo.</string>
+    <string name="sync_less">−10 ms</string>
+    <string name="sync_more">+10 ms</string>
+    <string name="sync_less_description">Bajar el ajuste 10 milisegundos</string>
+    <string name="sync_more_description">Subir el ajuste 10 milisegundos</string>
+    <string name="sync_value">%1$d ms</string>
+    <string name="sync_repeat">Repetir</string>
+    <string name="sync_done">Listo</string>
+    <string name="sync_uneven_title">Los toques quedaron disparejos</string>
+    <string name="sync_uneven_body">Intenta de nuevo siguiendo el sonido. Si te cuesta, cierra los ojos y toca con cada golpe.</string>
+    <string name="sync_unavailable_title">No se pudo abrir el audio</string>
+    <string name="sync_unavailable_body">Cierra otras apps que estén usando el audio e intenta de nuevo.</string>
 </resources>

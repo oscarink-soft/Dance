@@ -10,7 +10,6 @@ import com.disisot.app.audio.PracticeAudio
 import com.disisot.app.data.lesson.LessonCatalog
 import com.disisot.app.data.lesson.AssetLessonRepository
 import com.disisot.app.data.lesson.LessonParser
-import com.disisot.app.data.settings.SoundPreferences
 import com.disisot.app.data.settings.SoundSettings
 import com.disisot.app.domain.practice.SoundTimeline
 import com.disisot.app.domain.rhythm.LessonRhythm
@@ -29,6 +28,7 @@ import com.disisot.app.pose.PoseDetector
 import com.disisot.app.testing.DirectoryAssetSource
 import com.disisot.app.testing.FakeLessonRepository
 import com.disisot.app.testing.MAIN_ASSETS
+import com.disisot.app.testing.FakeSoundPreferences
 import com.disisot.app.testing.MainDispatcherRule
 import com.disisot.app.testing.lessonJson
 import org.junit.Assert.assertEquals
@@ -96,20 +96,6 @@ class PracticeViewModelTest {
         override fun start() { started++ }
         override fun stop() { stopped++ }
         override fun close() { closed = true }
-    }
-
-    private class FakeSoundPreferences : SoundPreferences {
-        override val settings = MutableStateFlow(SoundSettings())
-        private fun change(transform: (MixSettings) -> MixSettings) {
-            settings.value = settings.value.copy(mix = transform(settings.value.mix))
-        }
-        override suspend fun setMusic(enabled: Boolean) = change { it.copy(music = enabled) }
-        override suspend fun setVoice(enabled: Boolean) = change { it.copy(voice = enabled) }
-        override suspend fun setMusicVolume(volume: Float) = change { it.copy(musicVolume = volume) }
-        override suspend fun setVoiceVolume(volume: Float) = change { it.copy(voiceVolume = volume) }
-        override suspend fun setLatencyOffset(outputKey: String, offsetMs: Int) {
-            settings.value = settings.value.copy(latencyOffsets = settings.value.latencyOffsets + (outputKey to offsetMs))
-        }
     }
 
     private val lesson = LessonParser().parseLesson(lessonJson(id = "uno"), "lessons/uno")
@@ -707,6 +693,22 @@ class PracticeViewModelTest {
         assertFalse(soundPreferences.settings.value.mix.voice)
         vm.setVoiceVolume(1.4f)
         assertEquals(1f, vm.state.value.sound.voiceVolume)
+    }
+
+    @Test
+    fun `con el control remoto no hay soltar, el volumen se guarda al cerrar el panel o al salir`() {
+        val vm = sessionViewModel()
+        vm.toggleSoundPanel()
+        vm.setVoiceVolume(0.4f)
+        assertEquals(MixSettings.DEFAULT_VOICE_VOLUME, soundPreferences.settings.value.mix.voiceVolume)
+        vm.toggleSoundPanel()
+        assertFalse(vm.state.value.soundPanelVisible)
+        assertEquals(0.4f, soundPreferences.settings.value.mix.voiceVolume)
+
+        vm.toggleSoundPanel()
+        vm.setMusicVolume(0.2f)
+        vm.onStop()
+        assertEquals(0.2f, soundPreferences.settings.value.mix.musicVolume)
     }
 
     @Test

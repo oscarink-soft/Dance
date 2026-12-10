@@ -16,6 +16,7 @@ App Android para aprender a bailar frente a la cámara frontal, usada como el es
 | 3 | Silueta guía sincronizada, velocidad, bucle y conteo | Aprobada |
 | 4 | Comparación de poses, colores por segmento, puntaje y vista desde arriba | Aprobada |
 | 5 | Script de extracción de poses desde video | Aprobada |
+| 6 | Música de salsa sincronizada, controles de sonido, sincronizar el sonido y cuadrícula del piso | En revisión |
 
 Capturas de la Fase 1 (generadas con Roborazzi; todas en [`docs/screenshots/fase-1/`](docs/screenshots/fase-1/)):
 
@@ -68,6 +69,25 @@ La vista desde arriba, con el básico adelante y atrás: en el detalle de la lec
 <img src="docs/screenshots/fase-4/10-vista-superior-detalle-tv.png" width="668" alt="Detalle en el televisor: de frente y desde arriba">
 
 La Fase 5 no cambia pantallas. Agrega el extractor de lecciones: ver [Generar una lección desde un video](#generar-una-lección-desde-un-video).
+
+Capturas de la Fase 6. El sonido no se ve en una captura: aquí están sus controles, en [`docs/screenshots/sonido/`](docs/screenshots/sonido/). El panel *Sonido* de la práctica, la sección *Sonido* de Ajustes y *Sincronizar el sonido* mientras se mide y con el resultado:
+
+<p>
+  <img src="docs/screenshots/sonido/01-panel-sonido.png" width="220" alt="Panel Sonido sobre la práctica: música, voz y sus volúmenes">
+  <img src="docs/screenshots/sonido/03-ajustes-sonido.png" width="220" alt="Ajustes, sección Sonido con los ajustes guardados de cada salida">
+  <img src="docs/screenshots/sonido/06-sincronizar-midiendo.png" width="220" alt="Sincronizar el sonido: toca con cada golpe, 9 de 16">
+  <img src="docs/screenshots/sonido/07-sincronizar-resultado.png" width="220" alt="Resultado: JBL Flip 5 va con 180 ms de atraso, con ajuste fino">
+</p>
+<img src="docs/screenshots/sonido/02-panel-sonido-tv.png" width="668" alt="Panel Sonido en el televisor, con la voz apagada">
+
+La cuadrícula del piso, en [`docs/screenshots/cuadricula/`](docs/screenshots/cuadricula/): en la vista desde arriba, bajo la figura del instructor en el detalle y bajo tu silueta en la práctica. El básico adelante y atrás usa 2 × 3 cuadros; el lateral, que recorre más piso, 4 × 3.
+
+<p>
+  <img src="docs/screenshots/cuadricula/01-detalle-adelante-atras.png" width="220" alt="Detalle con cuadrícula bajo el instructor y en la vista desde arriba">
+  <img src="docs/screenshots/cuadricula/02-detalle-lateral.png" width="220" alt="Lateral: cuadrícula más ancha">
+  <img src="docs/screenshots/cuadricula/04-practica-adelante.png" width="220" alt="Práctica: cuadrícula bajo la silueta, pie adelante">
+</p>
+<img src="docs/screenshots/cuadricula/07-practica-tv.png" width="668" alt="Cuadrícula bajo la silueta en el televisor">
 
 ## Requisitos
 
@@ -178,11 +198,39 @@ Un mapa del piso, como los diagramas de pasos de una academia. Arriba está la p
 
 Los pasos salen del campo `floor` de `lesson.json` (posiciones en centímetros; ver [formato](docs/formato-leccion.md#pasos-vistos-desde-arriba-floor)). Una lección sin `floor` simplemente no muestra la vista superior.
 
-### La voz de la cuenta
+**Cuadrícula del piso.** Cuadros de 20 cm, como las baldosas de un salón, para ver la profundidad y hacia dónde va cada pie:
 
-Decir "uno" con el sintetizador en el momento llegaría tarde: tarda de 100 a 400 ms y varía. Por eso la primera vez la app genera los números *uno … ocho* con la voz de Google del teléfono, guarda cada uno como archivo, le quita el silencio inicial y los carga en `SoundPool`, que los reproduce al instante. Cada número se lanza 40 ms antes del tiempo, para compensar la demora del audio. Las siguientes prácticas usan los archivos guardados.
+- Cubre solo el piso que usan los pies, así que su tamaño dice cuánto se mueve el paso: el básico adelante y atrás ocupa 2 × 3 cuadros y el lateral 4 × 3. Si un paso necesitara más de 8 cuadros por lado, pasan a 40 cm (u 80 o 160). Debajo del mapa se dice cuánto mide cada cuadro.
+- Una línea pasa justo entre los pies, y los pies de salida quedan en el centro de una fila.
+- En el detalle de la lección se dibuja también en perspectiva, en el piso bajo el instructor; en la práctica, bajo tu silueta (con el botón *Pasos*). La perspectiva se mide por lección: dónde caen las suelas del instructor en el video en cada tiempo, comparado con los centímetros de `floor`. Si no alcanza para medirla (el lateral apenas se mueve hacia el fondo), se usa una inclinación típica de una cámara a 1 m de alto.
+- Sigue la perspectiva de la cámara del instructor, no la tuya: si tu teléfono está más alto o más bajo, la cuadrícula bajo tu silueta no coincide exactamente con tu piso. Sirve para leer la dirección de los pasos, no como medida.
 
-Si el teléfono no tiene voz en español (Ajustes → Sistema → Idioma → Salida de texto a voz), suena un clic de metrónomo, más fuerte en el 1 y el 5. El clic también suena mientras la voz se prepara la primera vez (uno o dos segundos). La voz usa el volumen multimedia, así que también se oye en el televisor al transmitir.
+### Música y voz
+
+La práctica suena como una clase: un ritmo de fondo y la cuenta en voz alta.
+
+- **El ritmo lo genera la app**, sin archivos de audio ni licencias. En salsa: clave (2-3 por defecto, 3-2 si la lección lo pide), campana, conga y bajo. Los demás estilos llevan una campana en cada tiempo, con acento en el 1 y el 5. Lo elige el campo `rhythm` de `lesson.json` ([formato](docs/formato-leccion.md#música-de-la-práctica-rhythm)).
+- **Entrada**: con música son 8 tiempos: del 1 al 4 solo suena el ritmo y en el 5 la voz dice *5, 6, 7, 8*. Sin música, la entrada es de 4 tiempos, como antes.
+- **Mientras bailas**: la voz dice cada tiempo encima de la música, y la música baja un poco mientras habla.
+- **Velocidad**: a 0.75x o 0.5x la música va igual de lenta y sin cambiar de tono. El cambio es al instante, sin cortes.
+- **Pausa o salir del cuadro**: la música se desvanece en 0.3 s. Al volver, entra con la cuenta. **Al terminar**: un golpe final en el 1 y se desvanece.
+- **Una llamada** (u otra app que toma el audio) pausa la práctica; se sigue con el botón. Al empezar a sonar, la app pide el audio: Spotify y otras apps se pausan.
+- **Controles**: el botón *Sonido* de la práctica abre un panel con *Música* y *Voz*, cada una con su interruptor y su volumen. Lo mismo está en *Ajustes → Sonido*. Todo se guarda. Con el control de la tele: arriba y abajo recorren las filas; izquierda y derecha cambian el volumen. En la tele y con el teléfono acostado, Música y Voz van lado a lado; con el teléfono acostado, mientras el panel está abierto se oculta el número de la cuenta (la voz sigue contando).
+
+**Sincronía.** Ritmo y voz salen mezclados por un mismo canal (`AudioTrack`) y se colocan con el reloj de la sesión, el mismo que mueve la silueta y la cuenta. La app pregunta al sistema cuándo se oye de verdad cada muestra y lo compensa. Si el teléfono no puede abrir ese canal, la cuenta suena suelta con `SoundPool`, como en la Fase 3, y sin música.
+
+**La voz.** Decir "uno" con el sintetizador en el momento llegaría tarde: tarda de 100 a 400 ms y varía. Por eso la primera vez la app genera las palabras de la cuenta con la voz de Google del teléfono, guarda cada una como archivo y le quita el silencio inicial; luego las mezcla con la música en el instante exacto. Si el teléfono no tiene voz en español (Ajustes → Sistema → Idioma → Salida de texto a voz), suena un clic de metrónomo, más fuerte en el 1 y el 5. El sonido usa el volumen multimedia, así que también se oye en el televisor al transmitir.
+
+### Sincronizar el sonido
+
+Cada salida de audio tarda distinto en sonar: la bocina del teléfono casi nada, una bocina Bluetooth 150 a 300 ms y una tele por HDMI depende del modelo. Si los golpes se oyen después de que la silueta se mueve, hay que sincronizar. Está en *Ajustes → Sonido* y en el panel *Sonido* de la práctica.
+
+1. Suena la clave cada 0.8 s. Toca la pantalla (o presiona OK en el control) con cada golpe, 16 veces. Mientras mides, el círculo se ilumina con tu toque, no con el golpe, para que sigas el sonido y no la pantalla.
+2. La app descarta los toques que se salen (un toque doble, una distracción) y promedia el resto. Si quedan menos de 10 o están muy dispersos, pide repetir.
+3. El resultado se guarda al instante: *"Tu bocina va 180 ms atrasada; ya lo compenso."* Con Bluetooth, que puede ser bocina o audífonos, dice el nombre del aparato: *"JBL Flip 5 va con 180 ms de atraso; ya lo compenso."*
+4. **Ajuste fino**: la clave sigue sonando y un círculo destella con cada golpe, ya compensado. Si no coinciden, ajusta de 10 en 10 ms. Esto compensa también lo que tarda la pantalla (o la tele) en mostrar la imagen.
+
+El ajuste se guarda **por salida**: bocina del teléfono, audífonos con cable, cada aparato Bluetooth por su nombre, HDMI y USB. Al cambiar de salida, la app usa el ajuste de esa salida. Los ajustes guardados se ven en *Ajustes → Sonido*.
 
 ### Medir el rendimiento (FPS)
 
@@ -239,9 +287,13 @@ Corre las pruebas unitarias y dibuja todas las pantallas con Robolectric para de
 - comparación con ventana de reacción (va detrás, va adelante, demasiado tarde, cruce del ciclo, ventana según la velocidad);
 - colores por segmento (umbrales, suavizado, olvido), puntaje (créditos, grupos, mínimo de mediciones, grupo más bajo) y aviso de poca luz;
 - vista desde arriba: posición de cada pie en cada tiempo y a medio paso, peso, paso siguiente, vuelta del 8 al 1, números agrupados (*3·6*), pasos en palabras, qué mostrar en la entrada y en pausa, lectura y validación de `floor` (el ciclo debe cerrar) y que cada paso vaya hacia el mismo lado que los tobillos del instructor;
+- música: patrones de salsa (clave 2-3 y 3-2) y de campana; mezclador con cada golpe en la muestra exacta, a cualquier velocidad, entrada de 8 tiempos, voz encima de la música, desvanecido al pausar y final en el 1; compensación de la demora de la salida; cálculo de *Sincronizar el sonido* (atraso, toques que se salen, toques disparejos) y lectura del campo `rhythm`;
+- cuadrícula del piso: tamaño según el movimiento (2 × 3 en adelante y atrás, 4 × 3 en lateral), cuadros más grandes cuando no caben, y la perspectiva medida en las lecciones incluidas (los pies del instructor caen sobre la cuadrícula);
+- *Sincronizar el sonido*: medir, guardar por salida, ajuste fino con límites, empezar de nuevo si cambia la salida, sin salida de audio, y que un valor viejo guardado no pise el ajuste nuevo;
+- controles de sonido: cambio al instante, volumen guardado al soltar, al cerrar el panel o al salir (en la tele no hay "soltar");
 - ViewModels de lista, detalle, ajustes y modo espejo (con detector de pose y sonido simulados; la sesión usa la lección 1 real). En la práctica completa: bailar igual que el instructor da todo verde y 95 o más; con los brazos abajo, los codos salen en rosa y *Brazos* queda como el grupo más bajo; fuera de cuadro no suma; *Otra vez* reinicia el puntaje.
 
-La cámara, MediaPipe, la voz del teléfono y el reproductor de video no corren en la computadora: se prueban en el teléfono.
+La cámara, MediaPipe, la voz del teléfono, la salida de audio y el reproductor de video no corren en la computadora: se prueban en el teléfono.
 
 El extractor de lecciones tiene sus propias pruebas, en Python. No necesitan MediaPipe, solo numpy y ffmpeg:
 
@@ -316,10 +368,13 @@ app/src/main/java/com/disisot/app/
 │                        sesión (reloj, cuenta, pausas), silueta guía, sincronía del video,
 │                        aviso de poca luz
 ├── domain/scoring/      Ángulos del cuerpo, comparación con el instructor, colores y puntaje
-├── domain/floor/        Pasos vistos desde arriba: dónde está cada pie en cada instante
-├── audio/               Voz de la cuenta (TextToSpeech → archivos → SoundPool) y clic
+├── domain/floor/        Pasos vistos desde arriba: dónde está cada pie en cada instante,
+│                        cuadrícula del piso y su perspectiva en el video
+├── audio/               Ritmo e instrumentos generados, mezclador, salida AudioTrack con
+│                        compensación de latencia, voz de la cuenta y su respaldo con
+│                        SoundPool, cálculo de "Sincronizar el sonido"
 ├── data/lesson/         DTO del JSON, LessonParser (valida), AssetLessonRepository
-├── data/settings/       Preferencia de tema (DataStore)
+├── data/settings/       Tema y sonido (DataStore)
 ├── camera/              FrontCamera: vista previa y análisis de cuadros con CameraX
 ├── pose/                PoseDetector y su implementación con MediaPipe (GPU → CPU)
 └── ui/
@@ -332,8 +387,9 @@ app/src/main/java/com/disisot/app/
     ├── practice/        Modo espejo: permiso, cámara, esqueleto con colores, silueta,
     │                    cuenta, controles, video del instructor (Media3), vista desde
     │                    arriba, puntaje,
-    │                    avisos, panel de FPS
-    └── settings/        Tema claro / oscuro
+    │                    avisos, panel de FPS, panel Sonido
+    ├── sound/           Sincronizar el sonido; deslizador de volumen
+    └── settings/        Tema claro / oscuro y sonido
 tools/pose_extractor/    Extractor de lecciones desde video (Python + MediaPipe) y sus pruebas
 tools/synthetic/         Generador de lecciones de ejemplo
 tools/models/            Descarga de los modelos de MediaPipe

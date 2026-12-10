@@ -42,6 +42,14 @@ data class AudioOutput(val kind: OutputKind, val name: String) {
             }
             return AudioOutput(kind, device?.productName?.toString().orEmpty().trim())
         }
+
+        /** La salida de una clave guardada con [key]; null si la clave no se entiende. */
+        fun fromKey(key: String): AudioOutput? {
+            val separator = key.indexOf(':')
+            if (separator <= 0) return null
+            val kind = key.substring(0, separator).toIntOrNull()?.let { OutputKind.entries.getOrNull(it) } ?: return null
+            return AudioOutput(kind, key.substring(separator + 1))
+        }
     }
 }
 

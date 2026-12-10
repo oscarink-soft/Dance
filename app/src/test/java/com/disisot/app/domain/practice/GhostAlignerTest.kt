@@ -134,4 +134,17 @@ class GhostAlignerTest {
         assertEquals(torsoLength(frames[1].landmarks, 720f, 1280f), ref.torsoPx, 0.01f)
         assertEquals(frames.map { midHip(it.landmarks, 720f, 1280f).second }.average().toFloat(), ref.meanHipYPx, 0.01f)
     }
+
+    @Test
+    fun `la colocacion lleva cualquier punto del video igual que la silueta`() {
+        val aligner = GhostAligner(reference)
+        aligner.observe(user(centerX = 0.4f, top = 0.25f, bottom = 0.75f), nowMs = 0)
+        val placement = aligner.placement(360, 640, nowMs = 0)
+        val ghost = placement.place(instructorFrame, nowMs = 0)
+        for (landmark in listOf(PoseLandmark.LEFT_ANKLE, PoseLandmark.RIGHT_HEEL, PoseLandmark.NOSE)) {
+            val l = instructorFrame[landmark]
+            assertEquals(ghost.landmarks[landmark.ordinal].x * 360f, placement.imageX(l.x * 720f), 0.01f)
+            assertEquals(ghost.landmarks[landmark.ordinal].y * 640f, placement.imageY(l.y * 1280f), 0.01f)
+        }
+    }
 }

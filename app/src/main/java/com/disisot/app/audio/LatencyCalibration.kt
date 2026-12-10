@@ -1,5 +1,8 @@
 package com.disisot.app.audio
 
+import com.disisot.app.domain.rhythm.RhythmHit
+import com.disisot.app.domain.rhythm.RhythmPattern
+import com.disisot.app.domain.rhythm.RhythmSound
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -14,6 +17,18 @@ object LatencyCalibration {
     const val BPM = 75
     const val PERIOD_MS = 60_000.0 / BPM
     const val TAPS = 16
+
+    /** Lo que suena: la clave sola en cada tiempo. */
+    val PATTERN = RhythmPattern(
+        name = "calibration",
+        beats = 1,
+        slotsPerBeat = 1,
+        hits = listOf(RhythmHit(0, RhythmSound.CLAVE, 1f)),
+        finale = emptyList(),
+    )
+
+    /** Por debajo de esto (ms), la salida se considera a tiempo. */
+    const val ON_TIME_MS = 15
 
     /** Ventana de cada tiempo: un toque se atribuye al tiempo que cayó entre 200 ms después y 600 ms antes. */
     private const val EARLY_MS = 200.0
