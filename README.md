@@ -16,7 +16,8 @@ App Android para aprender a bailar frente a la cámara frontal, usada como el es
 | 3 | Silueta guía sincronizada, velocidad, bucle y conteo | Aprobada |
 | 4 | Comparación de poses, colores por segmento, puntaje y vista desde arriba | Aprobada |
 | 5 | Script de extracción de poses desde video | Aprobada |
-| 6 | Música de salsa sincronizada, controles de sonido, sincronizar el sonido y cuadrícula del piso | En revisión |
+| 6 | Música de salsa sincronizada, controles de sonido, sincronizar el sonido y cuadrícula del piso | Aprobada |
+| 7 | Comunidad: sitio web y plataforma (Supabase) para crear, publicar, calificar y comentar coreografías sobre canciones de YouTube | En curso |
 
 Capturas de la Fase 1 (generadas con Roborazzi; todas en [`docs/screenshots/fase-1/`](docs/screenshots/fase-1/)):
 
