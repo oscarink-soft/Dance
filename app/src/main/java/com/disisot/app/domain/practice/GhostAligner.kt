@@ -1,7 +1,7 @@
 package com.disisot.app.domain.practice
 
 import com.disisot.app.domain.model.Landmark
-import com.disisot.app.domain.model.Lesson
+import com.disisot.app.domain.model.Instructor
 import com.disisot.app.domain.model.PoseFrame
 import com.disisot.app.domain.model.PoseLandmark
 import kotlin.math.exp
@@ -19,11 +19,11 @@ class InstructorReference(
     val meanHipYPx: Float,
 ) {
     companion object {
-        fun from(lesson: Lesson): InstructorReference {
-            val w = lesson.video.width
-            val h = lesson.video.height
-            val torsos = lesson.frames.map { torsoLength(it.landmarks, w.toFloat(), h.toFloat()) }.sorted()
-            val hips = lesson.frames.map { midHip(it.landmarks, w.toFloat(), h.toFloat()) }
+        fun from(instructor: Instructor): InstructorReference {
+            val w = instructor.video.width
+            val h = instructor.video.height
+            val torsos = instructor.frames.map { torsoLength(it.landmarks, w.toFloat(), h.toFloat()) }.sorted()
+            val hips = instructor.frames.map { midHip(it.landmarks, w.toFloat(), h.toFloat()) }
             return InstructorReference(
                 videoWidth = w,
                 videoHeight = h,

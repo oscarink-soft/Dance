@@ -35,13 +35,36 @@ internal data class LessonDto(
     val countsPerCycle: Int = 8,
     val stepCounts: List<Int> = listOf(1, 2, 3, 5, 6, 7),
     val firstCountMs: Long = 0,
-    val video: VideoDto,
+    /** Video del instructor; junto con [frames], opcional desde formatVersion 2 ("solo pasos"). */
+    val video: VideoDto? = null,
     val source: SourceDto = SourceDto(),
     val fps: Int = 30,
-    val frames: List<FrameDto>,
+    val frames: List<FrameDto> = emptyList(),
     val floor: FloorDto? = null,
     val rhythm: RhythmDto? = null,
+    /** Canción de YouTube con el tiempo marcado (formatVersion 2). */
+    val song: SongDto? = null,
 )
+
+/** Canción de YouTube: id del video, tramo que se baila (ms del video) y el tiempo marcado. */
+@Serializable
+internal data class SongDto(
+    val youtube: String,
+    val startMs: Long = 0,
+    val endMs: Long,
+    val timing: SongTimingDto,
+)
+
+@Serializable
+internal data class SongTimingDto(
+    val bpm: Double,
+    val firstOneMs: Long,
+    val segments: List<TempoChangeDto> = emptyList(),
+)
+
+/** Desde [fromMs] la canción va a [bpm]. */
+@Serializable
+internal data class TempoChangeDto(val fromMs: Long, val bpm: Double)
 
 /** Ritmo que toca la app (opcional). Sin él: salsa 2-3 si el estilo es salsa; si no, una campana en cada tiempo. */
 @Serializable

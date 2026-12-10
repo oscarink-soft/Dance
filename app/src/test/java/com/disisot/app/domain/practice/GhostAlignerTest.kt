@@ -1,6 +1,8 @@
 package com.disisot.app.domain.practice
 
+import com.disisot.app.domain.model.Instructor
 import com.disisot.app.domain.model.Landmark
+import com.disisot.app.domain.model.LessonVideo
 import com.disisot.app.domain.model.PoseFrame
 import com.disisot.app.domain.model.PoseLandmark
 import kotlin.math.abs
@@ -117,20 +119,13 @@ class GhostAlignerTest {
     @Test
     fun `la referencia del instructor usa la mediana del torso y la cadera media`() {
         val frames = listOf(0.15f, 0.2f, 0.25f).mapIndexed { i, top -> PoseFrame(i * 33L, standingPose(top = top, bottom = 0.85f)) }
-        val lesson = com.disisot.app.domain.model.Lesson(
-            summary = com.disisot.app.domain.model.LessonSummary(
-                "x", 1, "salsa", com.disisot.app.domain.model.LessonLevel.BEGINNER,
-                com.disisot.app.domain.model.LocalizedText.of("x"), com.disisot.app.domain.model.LocalizedText.of(""),
-                100, 8, setOf(1, 2, 3, 5, 6, 7),
-            ),
-            folder = "lessons/x",
-            firstCountMs = 0,
-            video = com.disisot.app.domain.model.LessonVideo("video.mp4", 720, 1280, mirrored = false),
+        val instructor = Instructor(
+            video = LessonVideo("video.mp4", 720, 1280, mirrored = false),
             sourceKind = "synthetic",
             fps = 30,
             frames = frames,
         )
-        val ref = InstructorReference.from(lesson)
+        val ref = InstructorReference.from(instructor)
         assertEquals(torsoLength(frames[1].landmarks, 720f, 1280f), ref.torsoPx, 0.01f)
         assertEquals(frames.map { midHip(it.landmarks, 720f, 1280f).second }.average().toFloat(), ref.meanHipYPx, 0.01f)
     }

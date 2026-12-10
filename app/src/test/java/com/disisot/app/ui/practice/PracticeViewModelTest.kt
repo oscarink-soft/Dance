@@ -14,6 +14,7 @@ import com.disisot.app.data.settings.SoundSettings
 import com.disisot.app.domain.practice.SoundTimeline
 import com.disisot.app.domain.rhythm.LessonRhythm
 import kotlinx.coroutines.flow.MutableStateFlow
+import com.disisot.app.domain.model.Lesson
 import com.disisot.app.domain.model.PoseLandmark
 import com.disisot.app.domain.practice.DetectedPose
 import com.disisot.app.domain.practice.FramingStatus
@@ -31,6 +32,7 @@ import com.disisot.app.testing.MAIN_ASSETS
 import com.disisot.app.testing.FakeSoundPreferences
 import com.disisot.app.testing.MainDispatcherRule
 import com.disisot.app.testing.lessonJson
+import com.disisot.app.testing.stepsOnlyJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -306,12 +308,12 @@ class PracticeViewModelTest {
         AssetLessonRepository(DirectoryAssetSource(MAIN_ASSETS)).lesson("salsa-basico-adelante-atras")
     }
 
-    private fun sessionViewModel(): PracticeViewModel {
+    private fun sessionViewModel(lesson: Lesson = salsa): PracticeViewModel {
         val repository = FakeLessonRepository(
-            catalogResult = Result.success(LessonCatalog(listOf(salsa.summary))),
-            lessons = mapOf(salsa.id to salsa),
+            catalogResult = Result.success(LessonCatalog(listOf(lesson.summary))),
+            lessons = mapOf(lesson.id to lesson),
         )
-        return PracticeViewModel(salsa.id, repository, detector, sound, soundPreferences, clock = { now }, log = {}).also {
+        return PracticeViewModel(lesson.id, repository, detector, sound, soundPreferences, clock = { now }, log = {}).also {
             it.onCameraRunning()
             detector.ready(PoseModel.FULL)
         }
@@ -321,7 +323,7 @@ class PracticeViewModelTest {
 
     /** El usuario haciendo exactamente lo que hace el instructor en este momento de la lección. */
     private fun PracticeViewModel.likeInstructor(): DetectedPose {
-        val frame = salsa.frameAt(snapshot.value?.lessonTimeMs ?: 0L)
+        val frame = salsa.instructor!!.frameAt(snapshot.value?.lessonTimeMs ?: 0L)
         // El video es 720 × 1280 y la cámara 360 × 640: misma proporción, mismas coordenadas.
         return DetectedPose(frame.landmarks, imageWidth = 360, imageHeight = 640, timestampMs = now, inferenceMs = 20)
     }
@@ -586,6 +588,32 @@ class PracticeViewModelTest {
         vm.dance(2_000) { likeInstructor() }
         vm.togglePause()
         assertTrue(vm.state.value.session.score!!.overall >= 95)
+    }
+
+    // --- Fase 7: coreografías de solo pasos (sin instructor) ---
+
+    @Test
+    fun `una coreografia de solo pasos se practica sin silueta, sin video y sin puntaje`() {
+        val steps = LessonParser().parseLesson(stepsOnlyJson(bpm = 100, song = null), "comunidad/c-basico")
+        val vm = sessionViewModel(steps)
+        val loaded = vm.state.value
+        assertTrue(loaded.stepsOnly)
+        assertNull(loaded.video)
+        assertNotNull(loaded.footwork)
+        assertNull("sin video no hay dónde dibujar el piso de frente", loaded.floor)
+
+        vm.untilDancing()
+        assertEquals(listOf(5, 6, 7, 8, 1), sound.played)
+        vm.dance(2_000)
+        assertNull(vm.ghost.value)
+        assertNull(vm.ghostPlacement.value)
+        assertNull("sin instructor no hay colores", vm.feedback.value)
+        assertTrue("la vista superior sigue la cuenta", vm.floorBeat.value > 2.0)
+
+        // Una vuelta dura un ciclo de la cuenta: 8 tiempos a 100 bpm = 4.8 s.
+        vm.dance(4 * 4_800L)
+        assertEquals(SessionPhase.FINISHED, vm.state.value.session.phase)
+        assertNull(vm.state.value.session.score)
     }
 
     @Test

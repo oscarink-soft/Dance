@@ -59,12 +59,12 @@ class PracticeSessionScreenshotTest {
     private val beatMs = lesson.summary.beatMs
 
     /** Pose del instructor a la mitad del tiempo [count] (1..8). */
-    private fun frameAtCount(count: Double): PoseFrame = lesson.frameAt(((count - 0.5) * beatMs).toLong())
+    private fun frameAtCount(count: Double): PoseFrame = lesson.instructor!!.frameAt(((count - 0.5) * beatMs).toLong())
 
     /** El usuario como la pose de la lección en una imagen de cámara del tamaño dado. */
     private fun userPose(frame: PoseFrame, imageWidth: Int, imageHeight: Int): DetectedPose {
         // Misma altura relativa que en el video vertical; en horizontal el cuerpo ocupa menos ancho.
-        val widthFactor = (lesson.video.width.toFloat() / lesson.video.height) * (imageHeight.toFloat() / imageWidth)
+        val widthFactor = (lesson.instructor!!.video.width.toFloat() / lesson.instructor!!.video.height) * (imageHeight.toFloat() / imageWidth)
         return DetectedPose(
             landmarks = frame.landmarks.map { it.copy(x = 0.5f + (it.x - 0.5f) * widthFactor) },
             imageWidth = imageWidth, imageHeight = imageHeight, timestampMs = 0, inferenceMs = 0,
@@ -73,7 +73,7 @@ class PracticeSessionScreenshotTest {
 
     /** Silueta del instructor colocada sobre [user] (o al centro, si no hay nadie). */
     private fun ghost(frame: PoseFrame, user: DetectedPose?, imageWidth: Int, imageHeight: Int): DetectedPose {
-        val aligner = GhostAligner(InstructorReference.from(lesson))
+        val aligner = GhostAligner(InstructorReference.from(lesson.instructor!!))
         user?.let { aligner.observe(it, nowMs = 0) }
         return aligner.place(frame, imageWidth, imageHeight, nowMs = 0)
     }
@@ -90,7 +90,7 @@ class PracticeSessionScreenshotTest {
         lessonTitle = lesson.summary.title,
         countsPerCycle = lesson.summary.countsPerCycle,
         stepCounts = lesson.summary.stepCounts,
-        video = ReferenceVideoInfo("asset:///${lesson.folder}/${lesson.video.file}", lesson.video.aspectRatio, lesson.video.mirrored),
+        video = ReferenceVideoInfo("asset:///${lesson.folder}/${lesson.instructor!!.video.file}", lesson.instructor!!.video.aspectRatio, lesson.instructor!!.video.mirrored),
         camera = CameraStatus.RUNNING,
         detector = DetectorStatus.READY,
         framing = framing,

@@ -42,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -50,6 +51,7 @@ import com.disisot.app.domain.floor.FloorGrid
 import com.disisot.app.domain.floor.FloorPerspective
 import com.disisot.app.domain.floor.Footwork
 import com.disisot.app.domain.floor.beatsSinceFirstCount
+import com.disisot.app.domain.model.Instructor
 import com.disisot.app.domain.model.Lesson
 import com.disisot.app.ui.components.AdaptiveBox
 import com.disisot.app.ui.components.BackTextButton
@@ -126,6 +128,8 @@ fun LessonDetailScreen(
                     val timeMs = previewClock(lesson, animatePreview, previewTimeMs)
                     val footwork = remember(lesson) { lesson.floor?.let(::Footwork) }
                     val floor = remember(lesson, footwork) { footwork?.let { FloorPerspective.of(lesson, it) } }
+                    // Sin instructor (solo pasos), la vista desde arriba es la vista previa.
+                    val instructor = lesson.instructor
                     if (wide) {
                         Row(
                             modifier = Modifier
@@ -136,24 +140,27 @@ fun LessonDetailScreen(
                             // De frente y desde arriba, lado a lado.
                             Row(
                                 modifier = Modifier
-                                    .weight(if (footwork != null) 1.1f else 0.8f)
+                                    .weight(if (footwork != null && instructor != null) 1.1f else 0.8f)
                                     .fillMaxHeight(),
                                 horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
                             ) {
-                                InstructorPreview(
-                                    lesson = lesson,
-                                    timeMs = timeMs,
-                                    floor = floor,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight(),
-                                )
+                                if (instructor != null) {
+                                    InstructorPreview(
+                                        lesson = lesson,
+                                        instructor = instructor,
+                                        timeMs = timeMs,
+                                        floor = floor,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight(),
+                                    )
+                                }
                                 if (footwork != null) {
                                     FloorCard(
                                         lesson = lesson,
                                         footwork = footwork,
                                         timeMs = timeMs,
-                                        fillHeight = true,
+                                        mapHeight = null,
                                         modifier = Modifier
                                             .weight(1f)
                                             .fillMaxHeight(),
@@ -191,17 +198,26 @@ fun LessonDetailScreen(
                             Spacer(Modifier.height(Spacing.lg))
                             DetailHeader(lesson, state.position)
                             Spacer(Modifier.height(Spacing.xl))
-                            InstructorPreview(
-                                lesson = lesson,
-                                timeMs = timeMs,
-                                floor = floor,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(380.dp),
-                            )
+                            if (instructor != null) {
+                                InstructorPreview(
+                                    lesson = lesson,
+                                    instructor = instructor,
+                                    timeMs = timeMs,
+                                    floor = floor,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(380.dp),
+                                )
+                            }
                             if (footwork != null) {
-                                Spacer(Modifier.height(Spacing.xl))
-                                FloorCard(lesson, footwork, timeMs, fillHeight = false, modifier = Modifier.fillMaxWidth())
+                                if (instructor != null) Spacer(Modifier.height(Spacing.xl))
+                                FloorCard(
+                                    lesson = lesson,
+                                    footwork = footwork,
+                                    timeMs = timeMs,
+                                    mapHeight = if (instructor != null) 280.dp else 340.dp,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                                 Spacer(Modifier.height(Spacing.lg))
                                 FloorStepList(footwork, activeCount = lesson.countAt(timeMs))
                             }
@@ -249,12 +265,16 @@ private fun DetailText(lesson: Lesson, position: Int, timeMs: Long, footwork: Fo
 
 /**
  * Los pasos vistos desde arriba, al mismo tiempo que la figura del instructor. La vista de frente
- * casi no deja ver si el pie va adelante o atrás; esta sí. [fillHeight]: el mapa ocupa el alto
- * disponible (pantallas anchas); si no, mide 280 dp.
+ * casi no deja ver si el pie va adelante o atrás; esta sí. [mapHeight]: alto del mapa; null = el
+ * alto disponible (pantallas anchas).
+ *
+ * Sin instructor (solo pasos) es la vista previa principal: lleva el número de la cuenta y una
+ * nota de que no hay silueta ni calificación.
  */
 @Composable
-private fun FloorCard(lesson: Lesson, footwork: Footwork, timeMs: Long, fillHeight: Boolean, modifier: Modifier = Modifier) {
+private fun FloorCard(lesson: Lesson, footwork: Footwork, timeMs: Long, mapHeight: Dp?, modifier: Modifier = Modifier) {
     val beat = beatsSinceFirstCount(timeMs - lesson.firstCountMs, lesson.summary.bpm)
+    val stepsOnly = lesson.instructor == null
     val description = floorDescription(footwork)
     val cellCm = remember(footwork) { FloorGrid.of(footwork).cellCm.roundToInt() }
     Column(
@@ -262,16 +282,22 @@ private fun FloorCard(lesson: Lesson, footwork: Footwork, timeMs: Long, fillHeig
             .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        FloorMap(
-            footwork = footwork,
-            beat = { beat },
-            colors = FloorMapDefaults.onSurface(),
-            large = true,
-            modifier = Modifier
+        Box(
+            Modifier
                 .fillMaxWidth()
-                .then(if (fillHeight) Modifier.weight(1f) else Modifier.height(280.dp))
-                .semantics { contentDescription = description },
-        )
+                .then(if (mapHeight == null) Modifier.weight(1f) else Modifier.height(mapHeight)),
+        ) {
+            FloorMap(
+                footwork = footwork,
+                beat = { beat },
+                colors = FloorMapDefaults.onSurface(),
+                large = true,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .semantics { contentDescription = description },
+            )
+            if (stepsOnly) CountNumber(lesson, timeMs, Modifier.align(Alignment.TopEnd))
+        }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -287,6 +313,14 @@ private fun FloorCard(lesson: Lesson, footwork: Footwork, timeMs: Long, fillHeig
                 style = MaterialTheme.typography.bodySmall,
                 color = DanceTheme.colors.muted,
             )
+            if (stepsOnly) {
+                Text(
+                    text = stringResource(R.string.detail_steps_only),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DanceTheme.colors.muted,
+                    modifier = Modifier.padding(top = Spacing.xs),
+                )
+            }
         }
     }
 }
@@ -333,7 +367,7 @@ private fun DetailBody(lesson: Lesson, timeMs: Long) {
     Spacer(Modifier.height(Spacing.xxl))
     SectionTitle(stringResource(R.string.detail_before_title))
     Spacer(Modifier.height(Spacing.sm))
-    Tips()
+    Tips(scored = lesson.instructor != null)
 }
 
 @Composable
@@ -367,14 +401,15 @@ private fun Stat(value: String, label: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** Consejos antes de bailar; el de los colores del esqueleto solo aplica si hay instructor ([scored]). */
 @Composable
-private fun Tips() {
-    val tips = listOf(
+private fun Tips(scored: Boolean) {
+    val tips = listOfNotNull(
         R.string.tip_distance,
         R.string.tip_full_body,
         R.string.tip_phone_height,
         R.string.tip_cast,
-        R.string.tip_colors,
+        R.string.tip_colors.takeIf { scored },
     )
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         tips.forEachIndexed { index, tip ->
@@ -397,10 +432,14 @@ private fun Tips() {
  * lección trae los pasos vistos desde arriba, se para sobre la cuadrícula del piso en perspectiva.
  */
 @Composable
-private fun InstructorPreview(lesson: Lesson, timeMs: Long, floor: FloorPerspective?, modifier: Modifier = Modifier) {
-    val count = lesson.countAt(timeMs)
-    val isStep = count in lesson.summary.stepCounts
-    val countDescription = stringResource(R.string.count_current_description, count)
+private fun InstructorPreview(
+    lesson: Lesson,
+    instructor: Instructor,
+    timeMs: Long,
+    floor: FloorPerspective?,
+    modifier: Modifier = Modifier,
+) {
+    val video = instructor.video
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
@@ -417,31 +456,23 @@ private fun InstructorPreview(lesson: Lesson, timeMs: Long, floor: FloorPerspect
                     .align(Alignment.Center)
                     .padding(top = Spacing.xl)
                     .fillMaxHeight()
-                    .aspectRatio(lesson.video.aspectRatio),
+                    .aspectRatio(video.aspectRatio),
             ) {
                 if (floor != null) {
                     Canvas(Modifier.fillMaxSize()) {
-                        val sx = size.width / lesson.video.width
-                        val sy = size.height / lesson.video.height
+                        val sx = size.width / video.width
+                        val sy = size.height / video.height
                         drawFloorGridFront(floor, gridColor, 1.dp.toPx()) { x, y -> Offset(x * sx, y * sy) }
                     }
                 }
                 PoseFigure(
-                    frame = lesson.frameAt(timeMs),
+                    frame = instructor.frameAt(timeMs),
                     color = MaterialTheme.colorScheme.onBackground,
                     strokeWidth = 9.dp,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.displayLarge,
-                color = if (isStep) DanceTheme.colors.brandText else DanceTheme.colors.muted,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(Spacing.lg)
-                    .semantics { contentDescription = countDescription },
-            )
+            CountNumber(lesson, timeMs, Modifier.align(Alignment.TopEnd))
         }
         Column(
             Modifier
@@ -453,7 +484,7 @@ private fun InstructorPreview(lesson: Lesson, timeMs: Long, floor: FloorPerspect
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onBackground,
             )
-            if (lesson.sourceKind == "synthetic") {
+            if (instructor.sourceKind == "synthetic") {
                 Text(
                     text = stringResource(R.string.detail_preview_synthetic),
                     style = MaterialTheme.typography.bodySmall,
@@ -462,4 +493,20 @@ private fun InstructorPreview(lesson: Lesson, timeMs: Long, floor: FloorPerspect
             }
         }
     }
+}
+
+/** Número de la cuenta que suena, en la esquina de la vista previa; resaltado si toca paso. */
+@Composable
+private fun CountNumber(lesson: Lesson, timeMs: Long, modifier: Modifier = Modifier) {
+    val count = lesson.countAt(timeMs)
+    val isStep = count in lesson.summary.stepCounts
+    val countDescription = stringResource(R.string.count_current_description, count)
+    Text(
+        text = count.toString(),
+        style = MaterialTheme.typography.displayLarge,
+        color = if (isStep) DanceTheme.colors.brandText else DanceTheme.colors.muted,
+        modifier = modifier
+            .padding(Spacing.lg)
+            .semantics { contentDescription = countDescription },
+    )
 }

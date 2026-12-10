@@ -27,14 +27,16 @@ class BundledLessonsTest {
 
         for (summary in catalog.lessons) {
             val lesson = repo.lesson(summary.id)
-            assertTrue(lesson.frames.all { it.landmarks.size == PoseLandmark.COUNT })
+            // Las lecciones incluidas traen instructor; las de solo pasos llegan de la comunidad.
+            val instructor = requireNotNull(lesson.instructor) { "${summary.id} no trae instructor" }
+            assertTrue(instructor.frames.all { it.landmarks.size == PoseLandmark.COUNT })
             // Las sintéticas quedan dentro de la imagen; MediaPipe puede ubicar fuera un pie que no se ve.
-            val range = if (lesson.sourceKind == "synthetic") 0f..1f else -1f..2f
-            assertTrue(summary.id, lesson.frames.all { frame -> frame.landmarks.all { it.x in range && it.y in range } })
+            val range = if (instructor.sourceKind == "synthetic") 0f..1f else -1f..2f
+            assertTrue(summary.id, instructor.frames.all { frame -> frame.landmarks.all { it.x in range && it.y in range } })
             // Una vuelta de la secuencia dura lo mismo que los 8 tiempos a ese bpm (±1 cuadro).
-            val frameMs = 1000.0 / lesson.fps
-            assertTrue(abs(lesson.durationMs + frameMs - summary.cycleDurationMs) <= frameMs)
-            assertTrue("Falta ${lesson.video.file}", File(MAIN_ASSETS, "${lesson.folder}/${lesson.video.file}").isFile)
+            val frameMs = 1000.0 / instructor.fps
+            assertTrue(abs(instructor.durationMs + frameMs - summary.cycleDurationMs) <= frameMs)
+            assertTrue("Falta ${instructor.video.file}", File(MAIN_ASSETS, "${lesson.folder}/${instructor.video.file}").isFile)
         }
     }
 
@@ -49,14 +51,14 @@ class BundledLessonsTest {
         val repo = AssetLessonRepository(DirectoryAssetSource(MAIN_ASSETS), ioDispatcher = StandardTestDispatcher(testScheduler))
         for (summary in repo.catalog().lessons) {
             val lesson = repo.lesson(summary.id)
-            if (lesson.sourceKind != "synthetic") continue
+            if (lesson.instructor!!.sourceKind != "synthetic") continue
             val plan = requireNotNull(lesson.floor) { "${summary.id} no trae los pasos vistos desde arriba" }
             fun timeOf(count: Int) = lesson.firstCountMs + ((count - 1) * summary.beatMs).toLong()
-            val rest = lesson.frameAt(timeOf(4)) // pausa: los dos pies en su lugar
+            val rest = lesson.instructor!!.frameAt(timeOf(4)) // pausa: los dos pies en su lugar
             for (step in plan.steps) {
                 val to = step.to ?: continue
                 val ankle = if (step.foot == Foot.LEFT) PoseLandmark.LEFT_ANKLE else PoseLandmark.RIGHT_ANKLE
-                val landed = lesson.frameAt(timeOf(step.count))[ankle]
+                val landed = lesson.instructor!!.frameAt(timeOf(step.count))[ankle]
                 val start = plan.start[step.foot]
                 val where = "${summary.id}, tiempo ${step.count}"
                 if (abs(to.y - start.y) >= 4f) {

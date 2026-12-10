@@ -1,5 +1,6 @@
 package com.disisot.app.domain.floor
 
+import com.disisot.app.domain.model.Instructor
 import com.disisot.app.domain.model.Lesson
 import com.disisot.app.domain.model.PoseLandmark
 import com.disisot.app.domain.practice.torsoLength
@@ -52,9 +53,9 @@ data class FloorProjection(
          * Mide el piso en el video comparando dónde pisa cada pie (en [Footwork], cm) con dónde
          * se ve el pie en las poses de la lección: el punto medio entre talón y punta.
          */
-        fun fit(lesson: Lesson, footwork: Footwork): FloorProjection {
-            val w = lesson.video.width.toFloat()
-            val h = lesson.video.height.toFloat()
+        fun fit(lesson: Lesson, instructor: Instructor, footwork: Footwork): FloorProjection {
+            val w = instructor.video.width.toFloat()
+            val h = instructor.video.height.toFloat()
             val floorX = ArrayList<Float>()
             val floorY = ArrayList<Float>()
             val imageX = ArrayList<Float>()
@@ -65,7 +66,7 @@ data class FloorProjection(
                 // Justo al caer el tiempo: los pies están quietos donde dice el plan.
                 val beat = index + SETTLED_BEAT
                 val state = footwork.stateAt(beat)
-                val frame = lesson.frameAt(lesson.firstCountMs + (beat * beatMs).toLong())
+                val frame = instructor.frameAt(lesson.firstCountMs + (beat * beatMs).toLong())
                 for (foot in Foot.entries) {
                     if (foot == state.moving) continue
                     val (heel, toe) = if (foot == Foot.LEFT) {
@@ -80,7 +81,7 @@ data class FloorProjection(
                     imageY += (frame[heel].y + frame[toe].y) / 2f * h
                 }
             }
-            val torso = lesson.frames.map { torsoLength(it.landmarks, w, h) }.sorted().let { it[it.size / 2] }
+            val torso = instructor.frames.map { torsoLength(it.landmarks, w, h) }.sorted().let { it[it.size / 2] }
             val fallbackScale = torso / TORSO_CM
 
             val lateral = Line.fit(floorX, imageX)
@@ -129,7 +130,10 @@ data class FloorProjection(
 /** La cuadrícula del piso de una lección y dónde cae en su video, para dibujarla de frente. */
 class FloorPerspective(val grid: FloorGrid, val projection: FloorProjection) {
     companion object {
-        fun of(lesson: Lesson, footwork: Footwork): FloorPerspective =
-            FloorPerspective(FloorGrid.of(footwork), FloorProjection.fit(lesson, footwork))
+        /** null si la lección no trae instructor: no hay video donde dibujar el piso. */
+        fun of(lesson: Lesson, footwork: Footwork): FloorPerspective? {
+            val instructor = lesson.instructor ?: return null
+            return FloorPerspective(FloorGrid.of(footwork), FloorProjection.fit(lesson, instructor, footwork))
+        }
     }
 }

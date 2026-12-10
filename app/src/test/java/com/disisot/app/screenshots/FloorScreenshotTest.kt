@@ -78,7 +78,7 @@ class FloorScreenshotTest {
 
     /** El maniquí hace la pose del instructor en [frame], en una cámara del tamaño dado. */
     private fun userPose(frame: PoseFrame, imageWidth: Int, imageHeight: Int): DetectedPose {
-        val widthFactor = (lesson.video.width.toFloat() / lesson.video.height) * (imageHeight.toFloat() / imageWidth)
+        val widthFactor = (lesson.instructor!!.video.width.toFloat() / lesson.instructor!!.video.height) * (imageHeight.toFloat() / imageWidth)
         return DetectedPose(
             landmarks = frame.landmarks.map { it.copy(x = 0.5f + (it.x - 0.5f) * widthFactor) },
             imageWidth = imageWidth, imageHeight = imageHeight, timestampMs = 0, inferenceMs = 0,
@@ -87,9 +87,9 @@ class FloorScreenshotTest {
 
     @Composable
     private fun Practice(phase: SessionPhase, count: Int, floorBeat: Double, imageWidth: Int, imageHeight: Int) {
-        val frame = lesson.frameAt(timeAt(maxOf(floorBeat, 0.0)))
+        val frame = lesson.instructor!!.frameAt(timeAt(maxOf(floorBeat, 0.0)))
         val user = userPose(frame, imageWidth, imageHeight)
-        val ghost = GhostAligner(InstructorReference.from(lesson)).run {
+        val ghost = GhostAligner(InstructorReference.from(lesson.instructor!!)).run {
             observe(user, 0)
             place(frame, imageWidth, imageHeight, 0)
         }
@@ -97,7 +97,7 @@ class FloorScreenshotTest {
             lessonTitle = lesson.summary.title,
             countsPerCycle = lesson.summary.countsPerCycle,
             stepCounts = lesson.summary.stepCounts,
-            video = ReferenceVideoInfo("asset:///${lesson.folder}/${lesson.video.file}", lesson.video.aspectRatio, lesson.video.mirrored),
+            video = ReferenceVideoInfo("asset:///${lesson.folder}/${lesson.instructor!!.video.file}", lesson.instructor!!.video.aspectRatio, lesson.instructor!!.video.mirrored),
             footwork = footwork,
             camera = CameraStatus.RUNNING,
             detector = DetectorStatus.READY,

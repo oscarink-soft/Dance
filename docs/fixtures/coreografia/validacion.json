@@ -1,0 +1,402 @@
+{
+  "acerca": "Casos compartidos por el validador de la app (LessonParser) y el del sitio (web). Cada caso parte de 'base' y aplica 'cambios': la clave es una ruta (song.timing.bpm, floor.steps[0].foot) y null quita el campo. Si 'valida' es false, el mensaje de error debe contener 'menciona'.",
+  "base": {
+    "formatVersion": 2,
+    "id": "c-basico-adelante-atras",
+    "style": "salsa",
+    "level": "beginner",
+    "title": {
+      "es": "Básico adelante y atrás sobre la canción"
+    },
+    "description": {
+      "es": "Adelante con el izquierdo en el 1, atrás con el derecho en el 5."
+    },
+    "bpm": 180,
+    "countsPerCycle": 8,
+    "stepCounts": [
+      1,
+      2,
+      3,
+      5,
+      6,
+      7
+    ],
+    "floor": {
+      "start": {
+        "left": [
+          -8,
+          0
+        ],
+        "right": [
+          8,
+          0
+        ]
+      },
+      "steps": [
+        {
+          "count": 1,
+          "foot": "left",
+          "to": [
+            -8,
+            16
+          ]
+        },
+        {
+          "count": 2,
+          "foot": "right"
+        },
+        {
+          "count": 3,
+          "foot": "left",
+          "to": [
+            -8,
+            0
+          ]
+        },
+        {
+          "count": 5,
+          "foot": "right",
+          "to": [
+            8,
+            -16
+          ]
+        },
+        {
+          "count": 6,
+          "foot": "left"
+        },
+        {
+          "count": 7,
+          "foot": "right",
+          "to": [
+            8,
+            0
+          ]
+        }
+      ]
+    },
+    "song": {
+      "youtube": "Ab3_x-9KLm0",
+      "startMs": 12000,
+      "endMs": 95000,
+      "timing": {
+        "bpm": 180,
+        "firstOneMs": 12340,
+        "segments": [
+          {
+            "fromMs": 60000,
+            "bpm": 182
+          }
+        ]
+      }
+    }
+  },
+  "casos": [
+    {
+      "caso": "la coreografía de ejemplo",
+      "cambios": {},
+      "valida": true
+    },
+    {
+      "caso": "solo pasos, sin canción",
+      "cambios": {
+        "song": null
+      },
+      "valida": true
+    },
+    {
+      "caso": "sin cambios de tempo",
+      "cambios": {
+        "song.timing.segments": null
+      },
+      "valida": true
+    },
+    {
+      "caso": "tempo con decimales",
+      "cambios": {
+        "song.timing.bpm": 180.4
+      },
+      "valida": true
+    },
+    {
+      "caso": "bpm redondeado hacia arriba",
+      "cambios": {
+        "song.timing.bpm": 179.6
+      },
+      "valida": true
+    },
+    {
+      "caso": "el tramo empieza en el primer 1",
+      "cambios": {
+        "song.startMs": 12340
+      },
+      "valida": true
+    },
+    {
+      "caso": "tramo de una vuelta justa",
+      "cambios": {
+        "song.endMs": 15007,
+        "song.timing.segments": null
+      },
+      "valida": true
+    },
+    {
+      "caso": "id de YouTube con guion y guion bajo",
+      "cambios": {
+        "song.youtube": "-_aZ09-_aZ0"
+      },
+      "valida": true
+    },
+    {
+      "caso": "ignora campos desconocidos",
+      "cambios": {
+        "song.titulo": "no se usa"
+      },
+      "valida": true
+    },
+    {
+      "caso": "id de YouTube corto",
+      "cambios": {
+        "song.youtube": "Ab3_x-9KLm"
+      },
+      "valida": false,
+      "menciona": "song.youtube"
+    },
+    {
+      "caso": "id de YouTube largo",
+      "cambios": {
+        "song.youtube": "Ab3_x-9KLm00"
+      },
+      "valida": false,
+      "menciona": "song.youtube"
+    },
+    {
+      "caso": "id de YouTube con un signo",
+      "cambios": {
+        "song.youtube": "Ab3_x-9KLm!"
+      },
+      "valida": false,
+      "menciona": "song.youtube"
+    },
+    {
+      "caso": "un enlace en lugar del id",
+      "cambios": {
+        "song.youtube": "https://youtu.be/Ab3_x-9KLm0"
+      },
+      "valida": false,
+      "menciona": "song.youtube"
+    },
+    {
+      "caso": "inicio negativo",
+      "cambios": {
+        "song.startMs": -1
+      },
+      "valida": false,
+      "menciona": "song.startMs"
+    },
+    {
+      "caso": "el final antes del inicio",
+      "cambios": {
+        "song.endMs": 12000
+      },
+      "valida": false,
+      "menciona": "song.endMs"
+    },
+    {
+      "caso": "tramo de más de 3 horas",
+      "cambios": {
+        "song.endMs": 10800001
+      },
+      "valida": false,
+      "menciona": "song.endMs"
+    },
+    {
+      "caso": "tramo más corto que una vuelta",
+      "cambios": {
+        "song.endMs": 15000,
+        "song.timing.segments": null
+      },
+      "valida": false,
+      "menciona": "song.endMs"
+    },
+    {
+      "caso": "tempo demasiado lento",
+      "cambios": {
+        "song.timing.bpm": 39.9,
+        "bpm": 40
+      },
+      "valida": false,
+      "menciona": "song.timing.bpm"
+    },
+    {
+      "caso": "tempo demasiado rápido",
+      "cambios": {
+        "song.timing.bpm": 240.1,
+        "bpm": 240
+      },
+      "valida": false,
+      "menciona": "song.timing.bpm"
+    },
+    {
+      "caso": "el primer 1 antes del tramo",
+      "cambios": {
+        "song.timing.firstOneMs": 11999
+      },
+      "valida": false,
+      "menciona": "song.timing.firstOneMs"
+    },
+    {
+      "caso": "el primer 1 al final del tramo",
+      "cambios": {
+        "song.timing.firstOneMs": 95000
+      },
+      "valida": false,
+      "menciona": "song.timing.firstOneMs"
+    },
+    {
+      "caso": "cambio de tempo antes del primer 1",
+      "cambios": {
+        "song.timing.segments": [
+          {
+            "fromMs": 12340,
+            "bpm": 182
+          }
+        ]
+      },
+      "valida": false,
+      "menciona": "song.timing.segments[0].fromMs"
+    },
+    {
+      "caso": "cambios de tempo desordenados",
+      "cambios": {
+        "song.timing.segments": [
+          {
+            "fromMs": 60000,
+            "bpm": 182
+          },
+          {
+            "fromMs": 50000,
+            "bpm": 184
+          }
+        ]
+      },
+      "valida": false,
+      "menciona": "song.timing.segments[1].fromMs"
+    },
+    {
+      "caso": "cambio de tempo después del final",
+      "cambios": {
+        "song.timing.segments": [
+          {
+            "fromMs": 95000,
+            "bpm": 182
+          }
+        ]
+      },
+      "valida": false,
+      "menciona": "song.timing.segments[0].fromMs"
+    },
+    {
+      "caso": "cambio de tempo fuera de rango",
+      "cambios": {
+        "song.timing.segments": [
+          {
+            "fromMs": 60000,
+            "bpm": 300
+          }
+        ]
+      },
+      "valida": false,
+      "menciona": "song.timing.segments[0].bpm"
+    },
+    {
+      "caso": "bpm distinto al de la canción",
+      "cambios": {
+        "bpm": 170
+      },
+      "valida": false,
+      "menciona": "song.timing.bpm"
+    },
+    {
+      "caso": "milisegundos con decimales",
+      "cambios": {
+        "song.startMs": 12000.5
+      },
+      "valida": false,
+      "menciona": "startMs"
+    },
+    {
+      "caso": "sin pasos y sin instructor",
+      "cambios": {
+        "floor": null
+      },
+      "valida": false,
+      "menciona": "floor"
+    },
+    {
+      "caso": "versión 1 sin instructor",
+      "cambios": {
+        "formatVersion": 1,
+        "song": null
+      },
+      "valida": false,
+      "menciona": "video"
+    },
+    {
+      "caso": "versión futura",
+      "cambios": {
+        "formatVersion": 3
+      },
+      "valida": false,
+      "menciona": "formatVersion"
+    },
+    {
+      "caso": "los pasos no vuelven a su lugar",
+      "cambios": {
+        "floor.steps[5].to": [
+          8,
+          4
+        ]
+      },
+      "valida": false,
+      "menciona": "floor"
+    },
+    {
+      "caso": "dos pasos en el mismo tiempo",
+      "cambios": {
+        "floor.steps[1].count": 1
+      },
+      "valida": false,
+      "menciona": "floor.steps"
+    },
+    {
+      "caso": "pie desconocido",
+      "cambios": {
+        "floor.steps[0].foot": "both"
+      },
+      "valida": false,
+      "menciona": "floor.steps[0]"
+    },
+    {
+      "caso": "cuadros sin video",
+      "cambios": {
+        "frames": [
+          {
+            "t": 0,
+            "p": []
+          }
+        ]
+      },
+      "valida": false,
+      "menciona": "frames"
+    },
+    {
+      "caso": "nivel desconocido",
+      "cambios": {
+        "level": "expert"
+      },
+      "valida": false,
+      "menciona": "level"
+    }
+  ]
+}

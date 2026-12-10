@@ -1,9 +1,14 @@
-# Formato de lección (`lesson.json`, versión 1)
+# Formato de lección (`lesson.json`, versión 2)
 
 Cada lección vive en `app/src/main/assets/lessons/<carpeta>/` y tiene dos archivos:
 
 - `lesson.json`: metadatos y la secuencia de poses del instructor.
 - El video de referencia, con el nombre que indique `video.file`.
+
+Hay dos clases de lección:
+
+- **Con instructor**: trae el video y sus poses (`video` y `frames`). La app dibuja la silueta, compara tu postura y da un puntaje. Son las lecciones incluidas en la app.
+- **Solo pasos** (desde la versión 2): sin `video` ni `frames`; solo la vista desde arriba (`floor`, obligatoria) y, si la hay, la canción de YouTube (`song`). Así son las coreografías de la comunidad. La app las practica con tu esqueleto, la vista desde arriba en grande y la cuenta, sin silueta ni puntaje. Ver [Coreografías de solo pasos](#coreografías-de-solo-pasos).
 
 ## Ejemplo
 
@@ -35,7 +40,7 @@ Cada lección vive en `app/src/main/assets/lessons/<carpeta>/` y tiene dos archi
 
 | Campo | Obligatorio | Descripción |
 |---|---|---|
-| `formatVersion` | sí | Versión del formato. La app lee la `1`. |
+| `formatVersion` | sí | Versión del formato. La app lee la `1` y la `2`. La `2` agrega `song` y permite lecciones sin instructor. |
 | `id` | sí | Identificador único, sin espacios (`salsa-basico-lateral`). |
 | `order` | no | Posición en la lista; menor va primero. |
 | `style` | sí | Estilo de baile (`salsa`). |
@@ -47,13 +52,14 @@ Cada lección vive en `app/src/main/assets/lessons/<carpeta>/` y tiene dos archi
 | `stepCounts` | no | Tiempos en los que se da un paso; los demás son pausas. Por defecto `[1,2,3,5,6,7]`. |
 | `rhythm` | no | Música que la app toca durante la práctica (ver abajo). Por defecto, salsa con clave 2-3 si `style` es `salsa`, y si no, una campana en cada tiempo. |
 | `firstCountMs` | no | Milisegundo del video en el que suena el tiempo 1. |
-| `video.file` | sí | Nombre del video dentro de la carpeta. |
-| `video.width`, `video.height` | sí | Tamaño del video en píxeles. Hacen falta para calcular ángulos reales a partir de coordenadas normalizadas. |
+| `video.file` | con instructor | Nombre del video dentro de la carpeta. `video` y `frames` van juntos: los dos o ninguno (solo pasos, versión 2). |
+| `video.width`, `video.height` | con instructor | Tamaño del video en píxeles. Hacen falta para calcular ángulos reales a partir de coordenadas normalizadas. |
 | `video.mirrored` | no | `true` si el video ya viene espejado. |
 | `source.kind` | no | `synthetic` (generado) o `mediapipe` (extraído de video con `tools/pose_extractor`). La app no lo usa; las lecciones extraídas agregan `source.model` (modelo usado) y `source.cycleStartMs` (dónde empezaba la vuelta en el video original). |
 | `fps` | no | Cuadros por segundo de la secuencia. |
-| `frames` | sí | Lista de cuadros, con `t` estrictamente creciente. |
-| `floor` | no | Pasos vistos desde arriba (ver abajo). Sin este campo, la lección no muestra la vista superior. |
+| `frames` | con instructor | Lista de cuadros, con `t` estrictamente creciente. |
+| `floor` | sin instructor | Pasos vistos desde arriba (ver abajo). Obligatorio en una lección de solo pasos; en una con instructor, sin este campo no se muestra la vista superior. |
+| `song` | no | Canción de YouTube con el tiempo marcado (versión 2, ver abajo). |
 
 ## Cada cuadro
 
@@ -113,8 +119,51 @@ La app genera el ritmo en el teléfono, sin archivos de audio, y lo sincroniza c
 - `clave`: `2-3` o `3-2`, el sentido de la clave en la salsa. Por defecto `2-3`. En `beat` no se usa.
 - El tempo es el `bpm` de la lección; a 0.75x o 0.5x la música va igual de lenta.
 
+## Coreografías de solo pasos
+
+Una coreografía de la comunidad es una lección versión 2 sin instructor: los pasos (`floor`) marcados sobre una canción de YouTube (`song`).
+
+```json
+{
+  "formatVersion": 2,
+  "id": "c-basico-adelante-atras",
+  "style": "salsa",
+  "level": "beginner",
+  "title": { "es": "Básico adelante y atrás sobre la canción" },
+  "bpm": 180,
+  "countsPerCycle": 8,
+  "stepCounts": [1, 2, 3, 5, 6, 7],
+  "floor": { "start": { … }, "steps": [ … ] },
+  "song": {
+    "youtube": "Ab3_x-9KLm0",
+    "startMs": 12000,
+    "endMs": 95000,
+    "timing": { "bpm": 180, "firstOneMs": 12340, "segments": [{ "fromMs": 60000, "bpm": 182 }] }
+  }
+}
+```
+
+### La canción (`song`)
+
+| Campo | Obligatorio | Descripción |
+|---|---|---|
+| `youtube` | sí | Id del video de YouTube: 11 letras, números, `-` o `_` (no el enlace completo). |
+| `startMs`, `endMs` | `endMs` sí | Tramo del video que se baila, en milisegundos desde su inicio. `startMs` por defecto 0. Hasta 3 horas. |
+| `timing.bpm` | sí | Tempo de la canción al empezar (40–240; admite decimales). El `bpm` de la lección es este valor redondeado (diferencia menor a 1): es el tempo del ritmo de la app cuando practicas sin la canción. |
+| `timing.firstOneMs` | sí | Milisegundo del video en el que suena el primer "1". Debe caer dentro del tramo. |
+| `timing.segments` | no | Cambios de tempo, hasta 64: desde `fromMs` la canción va a `bpm`. Ordenados, después del primer 1 y antes de `endMs`. |
+
+Cómo se cuenta: desde `firstOneMs` los tiempos avanzan a `timing.bpm`; en cada cambio el tempo pasa al nuevo sin mover el tiempo que suena en ese instante. Antes del primer 1 la cuenta sigue hacia atrás (8, 7, …). El tramo debe durar al menos una vuelta de la cuenta (`countsPerCycle` tiempos) después del primer 1.
+
+### Mismas reglas en la app y en el sitio
+
+El sitio valida las coreografías al publicarlas con las mismas reglas que la app. Para que nunca den resultados distintos, los dos lados se prueban con los mismos casos:
+
+- [`docs/fixtures/coreografia/validacion.json`](fixtures/coreografia/validacion.json): una coreografía base y más de 30 cambios, cada uno válido o no, con el campo que debe mencionar el error.
+- [`docs/fixtures/coreografia/tiempos.json`](fixtures/coreografia/tiempos.json): instantes de una canción con el tiempo y el número de la cuenta que les toca, incluidos cambios de tempo y tempos con decimales.
+
 ## Validación
 
-Al cargar, la app comprueba la versión, el rango de `bpm`, que cada cuadro tenga 132 valores, que los tiempos avancen, si hay `rhythm`, que el patrón y la clave existan y, si hay `floor`, que sus pasos sean válidos y cierren el ciclo. Si algo falla, la lección no aparece en la lista y al final se muestra la carpeta y el motivo.
+Al cargar, la app comprueba la versión, el rango de `bpm`, que `video` y `frames` vengan juntos, que cada cuadro tenga 132 valores, que los tiempos avancen, si hay `rhythm`, que el patrón y la clave existan, si hay `floor`, que sus pasos sean válidos y cierren el ciclo, que una lección sin instructor traiga `floor` y, si hay `song`, las reglas de arriba. Si algo falla, la lección no aparece en la lista y al final se muestra la carpeta y el motivo.
 
 Los campos desconocidos se ignoran, así que el formato puede crecer sin romper versiones anteriores de la app.

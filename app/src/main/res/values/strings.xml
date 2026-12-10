@@ -47,6 +47,7 @@
     <!-- Vista desde arriba -->
     <string name="floor_title">Vista desde arriba</string>
     <string name="floor_caption">Arriba está la pantalla. Naranja: pie izquierdo. Relleno: el pie que lleva el peso. Cada cuadro mide %1$d cm.</string>
+    <string name="detail_steps_only">Solo pasos: sigue la vista desde arriba con la cuenta. No hay silueta del instructor ni calificación.</string>
     <string name="floor_screen">Pantalla</string>
     <string name="floor_letter_left">I</string>
     <string name="floor_letter_right">D</string>
@@ -127,6 +128,8 @@
         <item quantity="one">Completaste %1$d vuelta a %2$s.</item>
         <item quantity="other">Completaste %1$d vueltas a %2$s.</item>
     </plurals>
+    <string name="session_finished_steps_title">¡Listo!</string>
+    <string name="session_finished_steps_body">Repite hasta que te salga sin mirar los pasos; luego sube la velocidad.</string>
     <string name="session_again">Otra vez</string>
     <string name="session_back">Volver a la lección</string>
     <string name="control_pause">Pausar</string>

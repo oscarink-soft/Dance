@@ -58,7 +58,7 @@ class PracticeScreenshotTest {
     }
 
     /** Tiempo 3 de la cuenta: un pie adelantado, la pose más legible. */
-    private val frame = lesson.frameAt((lesson.summary.beatMs * 2.5).toLong())
+    private val frame = lesson.instructor!!.frameAt((lesson.summary.beatMs * 2.5).toLong())
 
     /** Imagen vertical de la cámara (360×640) con la misma proporción que el video de la lección. */
     private fun portraitPose(scale: Float = 1f, anchorY: Float = 0.5f) = DetectedPose(

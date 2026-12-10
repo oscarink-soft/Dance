@@ -54,11 +54,11 @@ class PracticeScoreScreenshotTest {
         AssetLessonRepository(DirectoryAssetSource(MAIN_ASSETS)).lesson("salsa-basico-lateral")
     }
     private val lessonTimeMs = (lesson.summary.beatMs * 1.5).toLong() // tiempo 2
-    private val instructor: PoseFrame = lesson.frameAt(lessonTimeMs)
+    private val instructor: PoseFrame = lesson.instructor!!.frameAt(lessonTimeMs)
 
     /** La pose del instructor en la cámara, con dos errores típicos de principiante. */
     private fun userWithMistakes(imageWidth: Int, imageHeight: Int): DetectedPose {
-        val k = (lesson.video.width.toFloat() / lesson.video.height) * (imageHeight.toFloat() / imageWidth)
+        val k = (lesson.instructor!!.video.width.toFloat() / lesson.instructor!!.video.height) * (imageHeight.toFloat() / imageWidth)
         var points = instructor.landmarks.map { it.copy(x = 0.5f + (it.x - 0.5f) * k) }
         fun set(l: PoseLandmark, value: Landmark) {
             points = points.mapIndexed { i, p -> if (i == l.ordinal) value else p }
@@ -82,7 +82,7 @@ class PracticeScoreScreenshotTest {
     }
 
     private fun feedback(user: DetectedPose): SegmentMatches {
-        val comparison = PoseComparer.forLesson(lesson).compare(
+        val comparison = PoseComparer.forInstructor(lesson.instructor!!).compare(
             JointAngles.measure(user.landmarks, user.imageWidth.toFloat(), user.imageHeight.toFloat()),
             lessonTimeMs,
             speed = 1f,
@@ -95,7 +95,7 @@ class PracticeScoreScreenshotTest {
             lessonTitle = lesson.summary.title,
             countsPerCycle = lesson.summary.countsPerCycle,
             stepCounts = lesson.summary.stepCounts,
-            video = ReferenceVideoInfo("asset:///${lesson.folder}/${lesson.video.file}", lesson.video.aspectRatio, lesson.video.mirrored),
+            video = ReferenceVideoInfo("asset:///${lesson.folder}/${lesson.instructor!!.video.file}", lesson.instructor!!.video.aspectRatio, lesson.instructor!!.video.mirrored),
             camera = CameraStatus.RUNNING,
             detector = DetectorStatus.READY,
             framing = FramingStatus.OK,
@@ -107,7 +107,7 @@ class PracticeScoreScreenshotTest {
     @Composable
     private fun Screen(state: PracticeUiState, imageWidth: Int, imageHeight: Int, colors: Boolean) {
         val user = userWithMistakes(imageWidth, imageHeight)
-        val ghost = GhostAligner(InstructorReference.from(lesson)).run {
+        val ghost = GhostAligner(InstructorReference.from(lesson.instructor!!)).run {
             observe(user, 0)
             place(instructor, imageWidth, imageHeight, 0)
         }

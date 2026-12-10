@@ -1,12 +1,11 @@
 package com.disisot.app.data.lesson
 
 import com.disisot.app.domain.floor.FeetPosition
-import com.disisot.app.domain.rhythm.Clave
-import com.disisot.app.domain.rhythm.LessonRhythm
 import com.disisot.app.domain.floor.FloorPlan
 import com.disisot.app.domain.floor.FloorPoint
 import com.disisot.app.domain.floor.FloorStep
 import com.disisot.app.domain.floor.Foot
+import com.disisot.app.domain.model.Instructor
 import com.disisot.app.domain.model.Landmark
 import com.disisot.app.domain.model.Lesson
 import com.disisot.app.domain.model.LessonLevel
@@ -15,6 +14,11 @@ import com.disisot.app.domain.model.LessonVideo
 import com.disisot.app.domain.model.LocalizedText
 import com.disisot.app.domain.model.PoseFrame
 import com.disisot.app.domain.model.PoseLandmark
+import com.disisot.app.domain.rhythm.Clave
+import com.disisot.app.domain.rhythm.LessonRhythm
+import com.disisot.app.domain.song.LessonSong
+import com.disisot.app.domain.song.SongTiming
+import com.disisot.app.domain.song.TempoChange
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlin.math.abs
@@ -49,8 +53,35 @@ class LessonParser {
             title = dto.title, description = dto.description, bpm = dto.bpm,
             countsPerCycle = dto.countsPerCycle, stepCounts = dto.stepCounts,
         )
-        if (dto.video.file.isBlank()) fail("video.file está vacío")
-        if (dto.video.width <= 0 || dto.video.height <= 0) {
+        val instructor = toInstructor(dto)
+        if (dto.formatVersion < 2 && instructor == null) {
+            fail("video: obligatorio en formatVersion 1; una lección de solo pasos usa formatVersion 2")
+        }
+        if (dto.formatVersion < 2 && dto.song != null) fail("song: requiere formatVersion 2")
+        val floor = dto.floor?.let { toFloorPlan(it, summary.countsPerCycle) }
+        if (instructor == null && floor == null) {
+            fail("floor: obligatorio en una lección sin instructor (video y frames); es lo único que se practica")
+        }
+        return Lesson(
+            summary = summary,
+            folder = folder,
+            firstCountMs = dto.firstCountMs,
+            instructor = instructor,
+            floor = floor,
+            rhythm = dto.rhythm?.let(::toRhythm) ?: LessonRhythm.defaultFor(summary.style),
+            song = dto.song?.let { toSong(it, summary) },
+        )
+    }
+
+    /** El video y sus poses van juntos: los dos o ninguno. */
+    private fun toInstructor(dto: LessonDto): Instructor? {
+        val video = dto.video
+        if (video == null) {
+            if (dto.frames.isNotEmpty()) fail("frames: sin video no puede haber cuadros; agrega video o quita frames")
+            return null
+        }
+        if (video.file.isBlank()) fail("video.file está vacío")
+        if (video.width <= 0 || video.height <= 0) {
             fail("video.width y video.height deben ser mayores que 0")
         }
         if (dto.fps <= 0) fail("fps debe ser mayor que 0")
@@ -72,18 +103,56 @@ class LessonParser {
             }
             frames += PoseFrame(frame.t, landmarks)
         }
-
-        return Lesson(
-            summary = summary,
-            folder = folder,
-            firstCountMs = dto.firstCountMs,
-            video = LessonVideo(dto.video.file, dto.video.width, dto.video.height, dto.video.mirrored),
+        return Instructor(
+            video = LessonVideo(video.file, video.width, video.height, video.mirrored),
             sourceKind = dto.source.kind,
             fps = dto.fps,
             frames = frames,
-            floor = dto.floor?.let { toFloorPlan(it, summary.countsPerCycle) },
-            rhythm = dto.rhythm?.let(::toRhythm) ?: LessonRhythm.defaultFor(summary.style),
         )
+    }
+
+    /**
+     * Mismas reglas que el sitio (web/src/lib/choreography/validate.ts): los casos de
+     * docs/fixtures/coreografia/validacion.json se prueban en los dos lados.
+     */
+    private fun toSong(dto: SongDto, summary: LessonSummary): LessonSong {
+        if (!YOUTUBE_ID.matches(dto.youtube)) fail("song.youtube \"${dto.youtube}\" no es un id de video de YouTube (11 caracteres)")
+        if (dto.startMs < 0) fail("song.startMs no puede ser negativo")
+        if (dto.endMs <= dto.startMs) fail("song.endMs debe ser mayor que song.startMs")
+        if (dto.endMs > SONG_MAX_MS) fail("song.endMs pasa de ${SONG_MAX_MS / 3_600_000} horas")
+        val timing = dto.timing
+        checkSongBpm(timing.bpm, "song.timing.bpm")
+        if (timing.firstOneMs !in dto.startMs until dto.endMs) {
+            fail("song.timing.firstOneMs debe caer dentro del tramo (song.startMs–song.endMs)")
+        }
+        if (timing.segments.size > MAX_TEMPO_CHANGES) fail("song.timing.segments admite hasta $MAX_TEMPO_CHANGES cambios")
+        var previous = timing.firstOneMs
+        timing.segments.forEachIndexed { index, change ->
+            val where = "song.timing.segments[$index]"
+            if (change.fromMs <= previous) fail("$where.fromMs debe ir después del primer 1 y del cambio anterior")
+            if (change.fromMs >= dto.endMs) fail("$where.fromMs debe caer antes de song.endMs")
+            checkSongBpm(change.bpm, "$where.bpm")
+            previous = change.fromMs
+        }
+        if (abs(summary.bpm - timing.bpm) >= 1.0) {
+            fail("bpm ${summary.bpm} debe ser song.timing.bpm redondeado (${timing.bpm})")
+        }
+        val songTiming = SongTiming(
+            bpm = timing.bpm,
+            firstOneMs = timing.firstOneMs,
+            segments = timing.segments.map { TempoChange(it.fromMs, it.bpm) },
+        )
+        // Al menos una vuelta completa de la cuenta entre el primer 1 y el final del tramo.
+        if (songTiming.timeOfBeat(summary.countsPerCycle.toDouble()) > dto.endMs) {
+            fail("song.endMs: el tramo debe durar al menos una vuelta de la cuenta (${summary.countsPerCycle} tiempos) después del primer 1")
+        }
+        return LessonSong(dto.youtube, dto.startMs, dto.endMs, songTiming)
+    }
+
+    private fun checkSongBpm(bpm: Double, where: String) {
+        if (!bpm.isFinite() || bpm < BPM_RANGE.first || bpm > BPM_RANGE.last) {
+            fail("$where $bpm fuera de rango (${BPM_RANGE.first}–${BPM_RANGE.last})")
+        }
     }
 
     private fun toRhythm(dto: RhythmDto): LessonRhythm {
@@ -192,7 +261,8 @@ class LessonParser {
     private fun fail(message: String): Nothing = throw LessonFormatException(message)
 
     companion object {
-        const val SUPPORTED_FORMAT_VERSION = 1
+        /** 2: instructor opcional (lecciones de solo pasos) y canción de YouTube. */
+        const val SUPPORTED_FORMAT_VERSION = 2
         const val VALUES_PER_LANDMARK = 4
         const val VALUES_PER_FRAME = PoseLandmark.COUNT * VALUES_PER_LANDMARK
         val BPM_RANGE = 40..240
@@ -202,5 +272,13 @@ class LessonParser {
 
         /** Tolerancia para considerar que un pie volvió a su lugar, en cm. */
         const val FLOOR_CLOSE_CM = 1f
+
+        /** Id de un video de YouTube: 11 letras, números, "-" o "_". */
+        private val YOUTUBE_ID = Regex("^[A-Za-z0-9_-]{11}$")
+
+        /** Tope del tramo de una canción: 3 horas. */
+        const val SONG_MAX_MS = 3L * 60 * 60 * 1000
+
+        const val MAX_TEMPO_CHANGES = 64
     }
 }

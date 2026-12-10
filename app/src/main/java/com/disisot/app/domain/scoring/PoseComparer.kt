@@ -1,6 +1,6 @@
 package com.disisot.app.domain.scoring
 
-import com.disisot.app.domain.model.Lesson
+import com.disisot.app.domain.model.Instructor
 import com.disisot.app.domain.practice.circularDifference
 import kotlin.math.abs
 
@@ -78,13 +78,14 @@ class PoseComparer(
         /** 0.4 s de diferencia "cuestan" menos de 1°: solo desempata. */
         private const val TIME_PENALTY_DEG_PER_MS = 0.002f
 
-        fun forLesson(lesson: Lesson): PoseComparer {
-            val width = lesson.video.width.toFloat()
-            val height = lesson.video.height.toFloat()
+        fun forInstructor(instructor: Instructor): PoseComparer {
+            val width = instructor.video.width.toFloat()
+            val height = instructor.video.height.toFloat()
+            val frames = instructor.frames
             return PoseComparer(
-                frameTimesMs = LongArray(lesson.frames.size) { lesson.frames[it].timeMs },
-                referenceAngles = Array(lesson.frames.size) { JointAngles.measure(lesson.frames[it].landmarks, width, height) },
-                loopMs = lesson.loopDurationMs,
+                frameTimesMs = LongArray(frames.size) { frames[it].timeMs },
+                referenceAngles = Array(frames.size) { JointAngles.measure(frames[it].landmarks, width, height) },
+                loopMs = instructor.loopDurationMs,
             )
         }
     }

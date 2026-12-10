@@ -171,7 +171,7 @@ fun CountDisplay(
 
 /**
  * Fin de la práctica sin bucle: el puntaje (total, postura y brazos), un consejo según lo más
- * flojo, y volver a empezar.
+ * flojo, y volver a empezar. Sin instructor ([scored] = false) no hay puntaje que mostrar.
  */
 @Composable
 fun FinishedPanel(
@@ -180,8 +180,9 @@ fun FinishedPanel(
     onAgain: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    scored: Boolean = true,
 ) {
-    val score = session.score
+    val score = session.score.takeIf { scored }
     Column(modifier.widthIn(max = 640.dp)) {
         Kicker(stringResource(R.string.session_finished_kicker))
         Spacer(Modifier.height(Spacing.sm))
@@ -189,7 +190,7 @@ fun FinishedPanel(
             ScoreSummary(score, large)
         } else {
             Text(
-                text = stringResource(R.string.score_missing_title),
+                text = stringResource(if (scored) R.string.score_missing_title else R.string.session_finished_steps_title),
                 style = MaterialTheme.typography.displaySmall,
                 color = Color.White,
             )
@@ -198,6 +199,7 @@ fun FinishedPanel(
         val speed = stringResource(R.string.control_speed_value, formatSpeed(session.speed))
         val summary = pluralStringResource(R.plurals.session_finished_summary, session.laps, session.laps, speed)
         val advice = when {
+            !scored -> stringResource(R.string.session_finished_steps_body)
             score == null -> stringResource(R.string.score_missing_body)
             score.overall >= GREAT_SCORE && session.speed < 1f -> stringResource(R.string.score_advice_faster)
             score.overall >= GREAT_SCORE -> stringResource(R.string.score_advice_next)

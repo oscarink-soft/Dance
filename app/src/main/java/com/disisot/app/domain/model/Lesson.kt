@@ -2,6 +2,7 @@ package com.disisot.app.domain.model
 
 import com.disisot.app.domain.floor.FloorPlan
 import com.disisot.app.domain.rhythm.LessonRhythm
+import com.disisot.app.domain.song.LessonSong
 import java.util.Locale
 
 /** Texto con traducciones por idioma ("es", "en", …). */
@@ -51,21 +52,46 @@ data class LessonSummary(
     val cycleDurationMs: Long get() = (beatMs * countsPerCycle).toLong()
 }
 
-/** Lección completa: metadatos, video de referencia y secuencia de poses del instructor. */
+/**
+ * Lección completa: metadatos, pasos, ritmo y, si la trae, la referencia del instructor (video y
+ * poses) y la canción de YouTube con su tiempo marcado.
+ *
+ * Sin [instructor] la lección es de "solo pasos" (las coreografías de la comunidad): no hay
+ * silueta ni puntaje; se practica con la vista superior ([floor], obligatorio en ese caso).
+ */
 data class Lesson(
     val summary: LessonSummary,
     val folder: String,
     val firstCountMs: Long,
-    val video: LessonVideo,
-    val sourceKind: String,
-    val fps: Int,
-    val frames: List<PoseFrame>,
+    val instructor: Instructor?,
     /** Pasos vistos desde arriba; null si la lección no los trae. */
     val floor: FloorPlan? = null,
     /** Ritmo que toca la app mientras practicas. */
     val rhythm: LessonRhythm = LessonRhythm.defaultFor(summary.style),
+    /** Canción de YouTube sobre la que se marcaron los pasos; null si no hay. */
+    val song: LessonSong? = null,
 ) {
     val id: String get() = summary.id
+
+    /** Duración de una vuelta: la del video del instructor o, sin él, un ciclo de la cuenta. */
+    val loopDurationMs: Long get() = instructor?.loopDurationMs ?: summary.cycleDurationMs
+
+    /** Tiempo de la cuenta (1..countsPerCycle) que suena en [timeMs], contando desde [firstCountMs]. */
+    fun countAt(timeMs: Long): Int = summary.countAt(timeMs - firstCountMs)
+}
+
+/** Referencia del instructor: el video y la secuencia de poses extraída de él. */
+data class Instructor(
+    val video: LessonVideo,
+    val sourceKind: String,
+    val fps: Int,
+    /** Al menos un cuadro, con tiempos crecientes. */
+    val frames: List<PoseFrame>,
+) {
+    init {
+        require(frames.isNotEmpty()) { "el instructor necesita al menos un cuadro" }
+    }
+
     val durationMs: Long get() = frames.last().timeMs
 
     /** Duración de una vuelta: del primer cuadro hasta que se repite (último cuadro + un intervalo). */
@@ -83,9 +109,6 @@ data class Lesson(
         }
         return frames[low]
     }
-
-    /** Tiempo de la cuenta (1..countsPerCycle) que suena en [timeMs], contando desde [firstCountMs]. */
-    fun countAt(timeMs: Long): Int = summary.countAt(timeMs - firstCountMs)
 
     /** Separación entre los dos últimos cuadros: cierra el bucle sin saltos. */
     private val frameIntervalMs: Long

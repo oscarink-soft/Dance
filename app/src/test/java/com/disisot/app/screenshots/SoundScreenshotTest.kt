@@ -74,13 +74,13 @@ class SoundScreenshotTest {
 
     @Composable
     private fun Practice(sound: MixSettings, imageWidth: Int, imageHeight: Int) {
-        val frame = lesson.frameAt(lesson.firstCountMs + (2.6 * lesson.summary.beatMs).toLong())
-        val widthFactor = (lesson.video.width.toFloat() / lesson.video.height) * (imageHeight.toFloat() / imageWidth)
+        val frame = lesson.instructor!!.frameAt(lesson.firstCountMs + (2.6 * lesson.summary.beatMs).toLong())
+        val widthFactor = (lesson.instructor!!.video.width.toFloat() / lesson.instructor!!.video.height) * (imageHeight.toFloat() / imageWidth)
         val user = DetectedPose(
             landmarks = frame.landmarks.map { it.copy(x = 0.5f + (it.x - 0.5f) * widthFactor) },
             imageWidth = imageWidth, imageHeight = imageHeight, timestampMs = 0, inferenceMs = 0,
         )
-        val ghost = GhostAligner(InstructorReference.from(lesson)).run {
+        val ghost = GhostAligner(InstructorReference.from(lesson.instructor!!)).run {
             observe(user, 0)
             place(frame, imageWidth, imageHeight, 0)
         }
@@ -89,7 +89,7 @@ class SoundScreenshotTest {
                 lessonTitle = lesson.summary.title,
                 countsPerCycle = lesson.summary.countsPerCycle,
                 stepCounts = lesson.summary.stepCounts,
-                video = ReferenceVideoInfo("asset:///${lesson.folder}/${lesson.video.file}", lesson.video.aspectRatio, lesson.video.mirrored),
+                video = ReferenceVideoInfo("asset:///${lesson.folder}/${lesson.instructor!!.video.file}", lesson.instructor!!.video.aspectRatio, lesson.instructor!!.video.mirrored),
                 // Las lecciones incluidas tienen vista desde arriba: también está el botón Pasos (oculto aquí).
                 footwork = Footwork(requireNotNull(lesson.floor)),
                 floorVisible = false,

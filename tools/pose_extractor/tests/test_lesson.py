@@ -29,7 +29,7 @@ class ValidateLessonTest(unittest.TestCase):
 
     def test_rechaza_lo_mismo_que_la_app(self):
         cases = {
-            "formatVersion 2 no es compatible": minimal_lesson(formatVersion=2),
+            "formatVersion 3 no es compatible": minimal_lesson(formatVersion=3),
             "bpm 300 fuera de rango": minimal_lesson(bpm=300),
             "title necesita al menos un idioma": minimal_lesson(title={}),
             "stepCounts solo puede contener tiempos entre 1 y 8": minimal_lesson(stepCounts=[0, 9]),

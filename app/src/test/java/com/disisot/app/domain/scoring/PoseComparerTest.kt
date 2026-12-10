@@ -78,10 +78,10 @@ class PoseComparerTest {
     @Test
     fun `con la leccion real tu pose en la camara coincide con la del instructor`() {
         val lesson = runBlocking { AssetLessonRepository(DirectoryAssetSource(MAIN_ASSETS)).lesson("salsa-basico-lateral") }
-        val real = PoseComparer.forLesson(lesson)
+        val real = PoseComparer.forInstructor(lesson.instructor!!)
         for (t in longArrayOf(300, 1_250, 3_100)) {
             // La misma pose vista por una cámara horizontal, más lejos y a un lado.
-            val frame = lesson.frameAt(t)
+            val frame = lesson.instructor!!.frameAt(t)
             val k = (720f / 1280f) * (360f / 640f)
             val camera = frame.landmarks.map { it.copy(x = 0.4f + (it.x - 0.5f) * k * 0.8f, y = 0.55f + (it.y - 0.5f) * 0.8f) }
             val c = real.compare(JointAngles.measure(camera, 640f, 360f), lessonTimeMs = t, speed = 1f)!!

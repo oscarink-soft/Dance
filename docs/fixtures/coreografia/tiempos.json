@@ -1,0 +1,170 @@
+{
+  "acerca": "Tiempo marcado sobre una canción (song.timing). Para cada punto: 'ms' es el tiempo del video de YouTube; 'beat', los tiempos transcurridos desde el primer 1 (±0.000001), y 'count', el número de la cuenta. Si hay 'beat', también se prueba el inverso: el instante en el que cae ese tiempo es 'ms' (±0.001 ms).",
+  "casos": [
+    {
+      "caso": "120 bpm: un tiempo cada 500 ms",
+      "timing": {
+        "bpm": 120,
+        "firstOneMs": 1000
+      },
+      "countsPerCycle": 8,
+      "puntos": [
+        {
+          "ms": 1000,
+          "beat": 0,
+          "count": 1
+        },
+        {
+          "ms": 1499,
+          "count": 1
+        },
+        {
+          "ms": 1500,
+          "beat": 1,
+          "count": 2
+        },
+        {
+          "ms": 4999,
+          "count": 8
+        },
+        {
+          "ms": 5000,
+          "beat": 8,
+          "count": 1
+        },
+        {
+          "ms": 999,
+          "count": 8
+        },
+        {
+          "ms": 500,
+          "beat": -1,
+          "count": 8
+        },
+        {
+          "ms": 499,
+          "count": 7
+        }
+      ]
+    },
+    {
+      "caso": "un cambio de tempo no mueve el tiempo que suena",
+      "timing": {
+        "bpm": 120,
+        "firstOneMs": 0,
+        "segments": [
+          {
+            "fromMs": 2000,
+            "bpm": 60
+          }
+        ]
+      },
+      "countsPerCycle": 8,
+      "puntos": [
+        {
+          "ms": 1999,
+          "count": 4
+        },
+        {
+          "ms": 2000,
+          "beat": 4,
+          "count": 5
+        },
+        {
+          "ms": 3000,
+          "beat": 5,
+          "count": 6
+        },
+        {
+          "ms": 6000,
+          "beat": 8,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "caso": "dos cambios de tempo",
+      "timing": {
+        "bpm": 180,
+        "firstOneMs": 12340,
+        "segments": [
+          {
+            "fromMs": 60000,
+            "bpm": 182
+          },
+          {
+            "fromMs": 80000,
+            "bpm": 176
+          }
+        ]
+      },
+      "countsPerCycle": 8,
+      "puntos": [
+        {
+          "ms": 60000,
+          "beat": 142.98,
+          "count": 7
+        },
+        {
+          "ms": 80000,
+          "beat": 203.64666666666665,
+          "count": 4
+        },
+        {
+          "ms": 90000,
+          "beat": 232.98,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "caso": "tempo con decimales",
+      "timing": {
+        "bpm": 180.5,
+        "firstOneMs": 250
+      },
+      "countsPerCycle": 8,
+      "puntos": [
+        {
+          "ms": 250,
+          "beat": 0,
+          "count": 1
+        },
+        {
+          "ms": 60250,
+          "beat": 180.5,
+          "count": 5
+        },
+        {
+          "ms": 3574.0997229916898,
+          "beat": 10,
+          "count": 3
+        }
+      ]
+    },
+    {
+      "caso": "cuenta de 4 tiempos",
+      "timing": {
+        "bpm": 100,
+        "firstOneMs": 0
+      },
+      "countsPerCycle": 4,
+      "puntos": [
+        {
+          "ms": 600,
+          "beat": 1,
+          "count": 2
+        },
+        {
+          "ms": 2400,
+          "beat": 4,
+          "count": 1
+        },
+        {
+          "ms": 2999,
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

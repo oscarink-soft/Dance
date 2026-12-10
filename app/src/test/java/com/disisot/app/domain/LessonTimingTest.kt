@@ -35,15 +35,15 @@ class LessonTimingTest {
 
     @Test
     fun `frameAt devuelve el cuadro anterior mas cercano`() {
-        assertEquals(0L, lesson.frameAt(0).timeMs)
-        assertEquals(200L, lesson.frameAt(250).timeMs)
-        assertEquals(3900L, lesson.frameAt(3999).timeMs)
+        assertEquals(0L, lesson.instructor!!.frameAt(0).timeMs)
+        assertEquals(200L, lesson.instructor!!.frameAt(250).timeMs)
+        assertEquals(3900L, lesson.instructor!!.frameAt(3999).timeMs)
     }
 
     @Test
     fun `frameAt repite la secuencia en bucle`() {
-        assertEquals(0L, lesson.frameAt(4000).timeMs)
-        assertEquals(300L, lesson.frameAt(4000 + 350).timeMs)
+        assertEquals(0L, lesson.instructor!!.frameAt(4000).timeMs)
+        assertEquals(300L, lesson.instructor!!.frameAt(4000 + 350).timeMs)
     }
 
     @Test

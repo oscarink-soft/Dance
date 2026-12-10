@@ -386,10 +386,17 @@ fun PracticeContent(
         }
 
         // Pasos vistos desde arriba, arriba a la izquierda (enfrente del video). El panel de
-        // rendimiento usa el mismo lugar: mientras está abierto, el recuadro se oculta.
+        // rendimiento usa el mismo lugar: mientras está abierto, el recuadro se oculta. Sin
+        // instructor (solo pasos) es la guía principal y se ve más grande.
         val footwork = state.footwork
         val floorShown = footwork != null && state.floorVisible && !state.hudVisible
-        val floorSize = if (wide) minOf(maxHeight * 0.4f, 240.dp) else minOf(maxWidth * 0.34f, 180.dp)
+        val floorSize = when {
+            // Sin tapar la cuenta de abajo ni la cabeza de quien baila más de lo necesario.
+            state.stepsOnly && wide -> minOf(maxHeight * 0.5f, 320.dp)
+            state.stepsOnly -> minOf(maxWidth * 0.46f, 240.dp)
+            wide -> minOf(maxHeight * 0.4f, 240.dp)
+            else -> minOf(maxWidth * 0.34f, 180.dp)
+        }
         if (floorShown && footwork != null) {
             val shape = RoundedCornerShape(12.dp)
             val floorDescriptionText = stringResource(R.string.floor_box_description)
@@ -496,6 +503,7 @@ private fun BottomPanel(
             session.phase == SessionPhase.FINISHED -> FinishedPanel(
                 session = session,
                 large = large,
+                scored = !state.stepsOnly,
                 onAgain = actions.onRestart,
                 onBack = actions.onBack,
             )

@@ -78,7 +78,7 @@ class FloorGridScreenshotTest {
     )
 
     private fun userPose(lesson: Lesson, frame: PoseFrame, imageWidth: Int, imageHeight: Int): DetectedPose {
-        val widthFactor = (lesson.video.width.toFloat() / lesson.video.height) * (imageHeight.toFloat() / imageWidth)
+        val widthFactor = (lesson.instructor!!.video.width.toFloat() / lesson.instructor!!.video.height) * (imageHeight.toFloat() / imageWidth)
         return DetectedPose(
             landmarks = frame.landmarks.map { it.copy(x = 0.5f + (it.x - 0.5f) * widthFactor) },
             imageWidth = imageWidth, imageHeight = imageHeight, timestampMs = 0, inferenceMs = 0,
@@ -88,9 +88,9 @@ class FloorGridScreenshotTest {
     @Composable
     private fun Practice(lesson: Lesson, count: Int, floorBeat: Double, imageWidth: Int, imageHeight: Int) {
         val footwork = Footwork(requireNotNull(lesson.floor))
-        val frame = lesson.frameAt(lesson.timeAt(maxOf(floorBeat, 0.0)))
+        val frame = lesson.instructor!!.frameAt(lesson.timeAt(maxOf(floorBeat, 0.0)))
         val user = userPose(lesson, frame, imageWidth, imageHeight)
-        val placement = GhostAligner(InstructorReference.from(lesson)).run {
+        val placement = GhostAligner(InstructorReference.from(lesson.instructor!!)).run {
             observe(user, 0)
             placement(imageWidth, imageHeight, 0)
         }
@@ -99,7 +99,7 @@ class FloorGridScreenshotTest {
             lessonTitle = lesson.summary.title,
             countsPerCycle = lesson.summary.countsPerCycle,
             stepCounts = lesson.summary.stepCounts,
-            video = ReferenceVideoInfo("asset:///${lesson.folder}/${lesson.video.file}", lesson.video.aspectRatio, lesson.video.mirrored),
+            video = ReferenceVideoInfo("asset:///${lesson.folder}/${lesson.instructor!!.video.file}", lesson.instructor!!.video.aspectRatio, lesson.instructor!!.video.mirrored),
             footwork = footwork,
             floor = FloorPerspective.of(lesson, footwork),
             camera = CameraStatus.RUNNING,

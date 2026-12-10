@@ -16,6 +16,8 @@ import numpy as np
 from .landmarks import LANDMARK_COUNT, VALUES_PER_LANDMARK
 
 FORMAT_VERSION = 1
+# Versión más nueva que lee la app (la 2 agrega la canción y las lecciones de solo pasos).
+APP_FORMAT_VERSION = 2
 VALUES_PER_FRAME = LANDMARK_COUNT * VALUES_PER_LANDMARK
 BPM_RANGE = range(40, 241)
 LEVELS = ("beginner", "intermediate", "advanced")
@@ -162,8 +164,8 @@ def validate_lesson(lesson: dict) -> list[str]:
     """Errores que harían que la app rechace la lección (lista vacía = válida)."""
     errors: list[str] = []
     version = lesson.get("formatVersion")
-    if version != FORMAT_VERSION:
-        errors.append(f"formatVersion {version} no es compatible (la app lee hasta {FORMAT_VERSION})")
+    if not isinstance(version, int) or not 1 <= version <= APP_FORMAT_VERSION:
+        errors.append(f"formatVersion {version} no es compatible (la app lee hasta {APP_FORMAT_VERSION})")
     if not str(lesson.get("id", "")).strip():
         errors.append("id está vacío")
     if not isinstance(lesson.get("title"), dict) or not lesson["title"]:

@@ -40,7 +40,7 @@ class AssetLessonRepositoryTest {
         val repo = repository("lessons/carpeta/lesson.json" to lessonJson(id = "mi-paso", frameTimes = listOf(0, 50)))
         val lesson = repo.lesson("mi-paso")
 
-        assertEquals(2, lesson.frames.size)
+        assertEquals(2, lesson.instructor!!.frames.size)
         assertEquals("lessons/carpeta", lesson.folder)
     }
 

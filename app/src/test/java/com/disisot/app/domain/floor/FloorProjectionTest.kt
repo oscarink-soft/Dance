@@ -22,25 +22,26 @@ class FloorProjectionTest {
 
     /** Punto medio entre talón y punta del pie [foot] en el tiempo [beat], en píxeles del video. */
     private fun Lesson.sole(foot: Foot, beat: Double): Pair<Float, Float> {
-        val frame = frameAt(firstCountMs + (beat * summary.beatMs).toLong())
+        val frame = instructor!!.frameAt(firstCountMs + (beat * summary.beatMs).toLong())
         val (heel, toe) = if (foot == Foot.LEFT) {
             PoseLandmark.LEFT_HEEL to PoseLandmark.LEFT_FOOT_INDEX
         } else {
             PoseLandmark.RIGHT_HEEL to PoseLandmark.RIGHT_FOOT_INDEX
         }
+        val video = instructor!!.video
         return (frame[heel].x + frame[toe].x) / 2f * video.width to (frame[heel].y + frame[toe].y) / 2f * video.height
     }
 
     @Test
     fun `la derecha de la persona queda a la izquierda de la imagen`() {
-        val projection = FloorProjection.fit(forwardBack, forwardBack.footwork())
+        val projection = FloorProjection.fit(forwardBack, forwardBack.instructor!!, forwardBack.footwork())
         assertTrue(projection.pxPerCmX < 0f)
         assertTrue(projection.pxPerCmY > 0f)
     }
 
     @Test
     fun `mide cuanto se aplasta el piso con los pasos adelante y atras`() {
-        val projection = FloorProjection.fit(forwardBack, forwardBack.footwork())
+        val projection = FloorProjection.fit(forwardBack, forwardBack.instructor!!, forwardBack.footwork())
         // El video de ejemplo: 16 cm adelante bajan el tobillo 28 px; 8 cm de lado son 42 px.
         val flattening = projection.pxPerCmY / -projection.pxPerCmX
         assertEquals(28f / 84f, flattening, 0.05f)
@@ -50,7 +51,7 @@ class FloorProjectionTest {
     @Test
     fun `cada pie cae sobre su lugar del piso`() {
         val footwork = forwardBack.footwork()
-        val projection = FloorProjection.fit(forwardBack, footwork)
+        val projection = FloorProjection.fit(forwardBack, forwardBack.instructor!!, footwork)
         val out = FloatArray(2)
         for (count in listOf(1, 3, 5, 7)) {
             val beat = count - 1 + 0.1
@@ -67,7 +68,7 @@ class FloorProjectionTest {
 
     @Test
     fun `sin pasos adelante o atras usa el aplastamiento tipico`() {
-        val projection = FloorProjection.fit(lateral, lateral.footwork())
+        val projection = FloorProjection.fit(lateral, lateral.instructor!!, lateral.footwork())
         assertEquals(FloorProjection.DEFAULT_FLATTENING, projection.pxPerCmY / -projection.pxPerCmX, 0.001f)
         // De lado sí mide: 13 cm del paso lateral son 70 px en el video de ejemplo.
         assertEquals(-70f / 13f, projection.pxPerCmX, 0.6f)

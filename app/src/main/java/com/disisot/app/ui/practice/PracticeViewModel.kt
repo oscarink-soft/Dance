@@ -83,6 +83,8 @@ data class PracticeUiState(
     val lessonFailed: Boolean = false,
     val countsPerCycle: Int = 8,
     val stepCounts: Set<Int> = emptySet(),
+    /** Lección sin instructor: se practica con la vista superior grande, sin silueta ni puntaje. */
+    val stepsOnly: Boolean = false,
     val video: ReferenceVideoInfo? = null,
     val videoVisible: Boolean = true,
     /** Pasos vistos desde arriba; null si la lección no los trae. */
@@ -207,8 +209,10 @@ class PracticeViewModel(
             }
             lesson = loaded
             audio.prepare(loaded.rhythm, loaded.summary.bpm, loaded.summary.countsPerCycle)
-            aligner = GhostAligner(InstructorReference.from(loaded))
-            comparer = PoseComparer.forLesson(loaded)
+            // Sin instructor (solo pasos) no hay silueta, ni video, ni puntaje.
+            val instructor = loaded.instructor
+            aligner = instructor?.let { GhostAligner(InstructorReference.from(it)) }
+            comparer = instructor?.let(PoseComparer::forInstructor)
             session = PracticeSession.forLesson(loaded)
             val footwork = loaded.floor?.let(::Footwork)
             _state.update {
@@ -216,11 +220,14 @@ class PracticeViewModel(
                     lessonTitle = loaded.summary.title,
                     countsPerCycle = loaded.summary.countsPerCycle,
                     stepCounts = loaded.summary.stepCounts,
-                    video = ReferenceVideoInfo(
-                        uri = "asset:///${loaded.folder}/${loaded.video.file}",
-                        aspectRatio = loaded.video.aspectRatio,
-                        sourceMirrored = loaded.video.mirrored,
-                    ),
+                    video = instructor?.let { instructor ->
+                        ReferenceVideoInfo(
+                            uri = "asset:///${loaded.folder}/${instructor.video.file}",
+                            aspectRatio = instructor.video.aspectRatio,
+                            sourceMirrored = instructor.video.mirrored,
+                        )
+                    },
+                    stepsOnly = instructor == null,
                     footwork = footwork,
                     floor = footwork?.let { FloorPerspective.of(loaded, it) },
                 )
@@ -405,6 +412,8 @@ class PracticeViewModel(
      * cuerpo en cuadro; la entrada 5-6-7-8 no cuenta.
      */
     private fun compare(session: PracticeSession, snapshot: SessionSnapshot, canDance: Boolean, now: Long) {
+        // Sin instructor (solo pasos) no hay con qué comparar: el esqueleto va sin colores.
+        val comparer = comparer ?: return
         if (snapshot.phase != SessionPhase.DANCING) {
             if (_feedback.value != null) {
                 _feedback.value = null
@@ -418,7 +427,7 @@ class PracticeViewModel(
             val lessonTime = session.danceTimeAt(latest.timestampMs)
             if (lessonTime != null) {
                 val angles = JointAngles.measure(latest.landmarks, latest.imageWidth.toFloat(), latest.imageHeight.toFloat())
-                comparer?.compare(angles, lessonTime, snapshot.speed)?.let { comparison ->
+                comparer.compare(angles, lessonTime, snapshot.speed)?.let { comparison ->
                     scoreKeeper.add(comparison)
                     smoother.update(comparison, now)
                 }
@@ -429,10 +438,11 @@ class PracticeViewModel(
 
     private fun placeGhost(lesson: Lesson, lessonTimeMs: Long, now: Long) {
         val aligner = aligner ?: return
+        val instructor = lesson.instructor ?: return
         val width = imageWidth
         val height = imageHeight
         if (width <= 0 || height <= 0) return
-        val frame = lesson.frameAt(lessonTimeMs)
+        val frame = instructor.frameAt(lessonTimeMs)
         val placement = synchronized(aligner) { aligner.placement(width, height, now) }
         _ghostPlacement.value = placement
         _ghost.value = placement.place(frame, now)
