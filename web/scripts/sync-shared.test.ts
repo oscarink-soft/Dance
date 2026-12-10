@@ -1,6 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-// @ts-expect-error: módulo .mjs sin tipos
 import { TARGET, expectedCopy, sharedFiles } from "./sync-shared.mjs";
 
 describe("copias para la Edge Function", () => {

@@ -270,6 +270,61 @@ Los modelos de MediaPipe Pose Landmarker (`full`, 9 MB, y `lite`, 5.6 MB) van de
 tools/models/download_models.sh
 ```
 
+## Sitio web (comunidad)
+
+El sitio vive en [`web/`](web/) (Next.js) y la base de datos en [`supabase/`](supabase/). Por ahora tiene el **editor de coreografías** (`/crear`); explorar, calificar, comentar, cuentas y publicar llegan en los siguientes pasos de la Fase 7.
+
+El editor tiene cuatro pasos y deja el video y la cuenta siempre a la vista:
+
+1. **Canción**: se pega el enlace de YouTube (youtu.be, watch, shorts, music…). Si quien subió el video no permite verlo fuera de YouTube, el editor lo dice. Si alguien ya marcó el tiempo de esa canción, se puede usar.
+2. **Tiempo**: se toca la barra espaciadora (o el botón) en cada 1. El sitio ajusta una recta a los toques: el tempo sale de la pendiente y el primer 1 de la recta, y los toques que se van lejos se descartan (la misma regla que *Sincronizar el sonido* de la app). Después se afina con ±0.1 bpm y ±10 ms, con un clic en cada tiempo para oírlo junto a la canción. También se marca el tramo que se baila y los cambios de tempo, que se ajustan al tiempo más cercano.
+3. **Pasos**: la vista desde arriba sobre una cuadrícula de 20 cm (con guías de 5 cm). Se elige el tiempo y el pie, y se hace clic o se arrastra donde cae; las flechas lo mueven 5 cm. Hay plantillas (básico adelante y atrás, lateral, cumbia, en su lugar), los pasos en palabras como en la app y un aviso, con arreglo rápido, si un pie no vuelve a su lugar. La vista previa se mueve con la canción.
+4. **Publicar**: título, descripción y nivel, y la revisión con el mismo validador que la app.
+
+El borrador se guarda en el navegador. Claro por defecto y oscuro como segunda opción.
+
+Capturas del editor, en [`docs/screenshots/fase-7/`](docs/screenshots/fase-7/). En este entorno YouTube está bloqueado, así que las capturas y las pruebas usan un **reproductor de prueba** que lleva el tiempo sin video ni sonido; el sitio publicado usa el reproductor oficial de YouTube.
+
+<img src="docs/screenshots/fase-7/web-02-tiempo-claro.png" width="668" alt="Editor: marcar el tiempo con toques">
+<img src="docs/screenshots/fase-7/web-03-pasos-claro.png" width="668" alt="Editor: los pasos sobre la cuadrícula, con la vista previa">
+<p>
+  <img src="docs/screenshots/fase-7/web-08-telefono-pasos-claro.png" width="220" alt="Editor en el teléfono">
+  <img src="docs/screenshots/fase-7/web-09-telefono-pasos-oscuro.png" width="220" alt="Editor en el teléfono, tema oscuro">
+</p>
+
+### Correr el sitio
+
+Necesita Node 22.12 o más nuevo.
+
+```bash
+cd web && npm ci
+```
+
+```bash
+npm run dev
+```
+
+Abre <http://localhost:3000/crear>. Para probar sin YouTube (reproductor y comunidad de prueba):
+
+```bash
+NEXT_PUBLIC_PLAYER=demo NEXT_PUBLIC_COMMUNITY=demo npm run dev
+```
+
+### Pruebas del sitio
+
+```bash
+npm run lint && npm run typecheck && npm test
+```
+
+```bash
+npm run e2e
+```
+
+- `npm test` (Vitest): el validador con los **mismos casos que la app** (`docs/fixtures/coreografia/validacion.json`) y la cuenta sobre la canción con `tiempos.json`; los pasos desde arriba y la cuadrícula con las mismas situaciones que las pruebas de la app; el ajuste de los toques (error de cada toque, toque perdido, toque doble, toques disparejos, tempo fuera de rango); enlaces de YouTube; el borrador; el editor de pasos (ajuste a 5 cm, el pie que vuelve a su lugar aunque arranque a ±8 cm) y que la copia para Supabase esté al día.
+- `npm run e2e` (Playwright, con el reloj de la página controlado): marcar el tiempo con 8 toques y ver la cuenta seguir a la canción, ajuste fino y cambios de tempo, el tramo demasiado corto, dibujar pasos con clic y flechas, el aviso del pie que no vuelve, plantillas, publicar con lo que falta, el borrador guardado, el video que no se puede insertar, enlaces que no son de YouTube y el tema oscuro. También genera las capturas y revisa que en el teléfono nada se salga por el costado.
+
+La lógica de las coreografías (`web/src/lib/choreography/`) se copia a `supabase/functions/_shared/choreography/` con `npm run sync:shared`, para que el servidor valide con el mismo código.
+
 ## Pruebas
 
 ```bash
@@ -394,7 +449,10 @@ app/src/main/java/com/disisot/app/
 tools/pose_extractor/    Extractor de lecciones desde video (Python + MediaPipe) y sus pruebas
 tools/synthetic/         Generador de lecciones de ejemplo
 tools/models/            Descarga de los modelos de MediaPipe
-docs/                    Formato de lección y capturas
+docs/                    Formato de lección, casos compartidos app/sitio y capturas
+web/                     Sitio de la comunidad (Next.js): editor de coreografías
+supabase/                Base de datos de la comunidad: migraciones, pruebas pgTAP y
+                         lógica compartida para las funciones
 ```
 
 ## Diseño
@@ -419,3 +477,5 @@ Las versiones de las librerías están en `gradle/libs.versions.toml`. Se tomaro
 - Media3 (ExoPlayer y `media3-ui-compose`) 1.11.1
 - MediaPipe Tasks Vision 1.2.3. La 1.3.0 es más nueva, pero exige Android 9 (minSdk 28); la 1.2.3 es la última que funciona desde Android 8.0, como pide el proyecto.
 - Robolectric 4.18.1 y Roborazzi 1.81.0
+
+El sitio fija sus versiones en `web/package.json`, tomadas de la plantilla oficial de `create-next-app` 16.5.1: Next.js 16.5.1, React 19.3.1, TypeScript 5.9.3, ESLint 10.16.0, Vitest 5.1.2, Playwright 1.63.0, `@supabase/supabase-js` 2.120.0 y `@supabase/ssr` 0.12.7.
