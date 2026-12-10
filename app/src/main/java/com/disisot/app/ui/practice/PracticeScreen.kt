@@ -69,6 +69,7 @@ import com.disisot.app.domain.practice.SessionPhase
 import com.disisot.app.domain.practice.allowsDancing
 import com.disisot.app.domain.scoring.SegmentMatches
 import com.disisot.app.ui.components.BackTextButton
+import com.disisot.app.domain.practice.GhostPlacement
 import com.disisot.app.ui.components.FloorMap
 import com.disisot.app.ui.components.FloorMapDefaults
 import com.disisot.app.ui.components.Kicker
@@ -107,6 +108,7 @@ private fun PracticeCameraRoute(lessonId: String, onBack: () -> Unit, modifier: 
     val state by viewModel.state.collectAsStateWithLifecycle()
     val pose = viewModel.pose.collectAsStateWithLifecycle()
     val ghost = viewModel.ghost.collectAsStateWithLifecycle()
+    val ghostPlacement = viewModel.ghostPlacement.collectAsStateWithLifecycle()
     val feedback = viewModel.feedback.collectAsStateWithLifecycle()
     val floorBeat = viewModel.floorBeat.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -168,6 +170,7 @@ private fun PracticeCameraRoute(lessonId: String, onBack: () -> Unit, modifier: 
         state = state,
         pose = { pose.value },
         ghost = { ghost.value },
+        ghostPlacement = { ghostPlacement.value },
         feedback = { feedback.value },
         floorBeat = { floorBeat.value },
         mirrored = mirrored,
@@ -237,6 +240,7 @@ fun PracticeContent(
     modifier: Modifier = Modifier,
     feedback: () -> SegmentMatches? = { null },
     floorBeat: () -> Double = { -1.0 },
+    ghostPlacement: () -> GhostPlacement? = { null },
     controlsTimeoutMs: Long? = CONTROLS_TIMEOUT_MS,
     camera: @Composable () -> Unit,
     referenceVideo: @Composable (Modifier) -> Unit,
@@ -282,6 +286,15 @@ fun PracticeContent(
                 ),
         ) {
             camera()
+            val floor = state.floor
+            if (floor != null && state.floorVisible) {
+                FloorGridOverlay(
+                    floor = floor,
+                    placement = ghostPlacement,
+                    mirrored = mirrored,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             GhostOverlay(
                 ghost = ghost,
                 color = colors.ghost,

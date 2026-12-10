@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.disisot.app.R
 import com.disisot.app.domain.floor.FloorMark
 import com.disisot.app.domain.floor.FloorPoint
+import com.disisot.app.domain.floor.FloorGrid
 import com.disisot.app.domain.floor.Foot
 import com.disisot.app.domain.floor.Footwork
 import com.disisot.app.domain.floor.FootworkState
@@ -51,6 +52,8 @@ data class FloorMapColors(
     val rightText: Color,
     /** Línea de la pantalla y su etiqueta. */
     val guide: Color,
+    /** Líneas de la cuadrícula del piso. */
+    val grid: Color,
 ) {
     fun fill(foot: Foot) = if (foot == Foot.LEFT) left else right
     fun on(foot: Foot) = if (foot == Foot.LEFT) onLeft else onRight
@@ -71,6 +74,7 @@ object FloorMapDefaults {
             onRight = scheme.background,
             rightText = scheme.onBackground,
             guide = colors.muted,
+            grid = scheme.onBackground.copy(alpha = 0.16f),
         )
     }
 
@@ -83,6 +87,7 @@ object FloorMapDefaults {
         onRight = Color(0xFF1F1A16),
         rightText = Color(0xFFF4F0E9),
         guide = Color.White.copy(alpha = 0.6f),
+        grid = Color.White.copy(alpha = 0.2f),
     )
 }
 
@@ -94,6 +99,8 @@ object FloorMapDefaults {
  *   siguiente paso se resalta.
  * - Los pies se dibujan donde están en [beat] (ver [Footwork.stateAt]): relleno el que lleva el
  *   peso, solo contorno el que está libre. El que viaja se desliza hasta su lugar.
+ * - Debajo, la cuadrícula del piso ([FloorGrid]): cuadros de tamaño real que cubren justo la zona
+ *   por la que se mueven los pies.
  *
  * [beat] se lee al dibujar: en la práctica cambia en cada cuadro sin recomponer.
  */
@@ -106,6 +113,7 @@ fun FloorMap(
     large: Boolean = false,
 ) {
     val measurer = rememberTextMeasurer()
+    val grid = remember(footwork) { FloorGrid.of(footwork) }
     val locale = LocalConfiguration.current.locales[0]
     val screenLabel = stringResource(R.string.floor_screen).uppercase(locale)
     val letters = stringResource(R.string.floor_letter_left) to stringResource(R.string.floor_letter_right)
@@ -116,7 +124,8 @@ fun FloorMap(
     Canvas(modifier) {
         val state = footwork.stateAt(beat())
         val area = drawScreenGuide(screenLabel, measurer, guideStyle, colors.guide, large)
-        val layout = FloorLayout.fit(footwork, area, measurer, labelStyle, gap = (if (large) 6.dp else 4.dp).toPx())
+        val layout = FloorLayout.fit(footwork, grid, area, measurer, labelStyle, gap = (if (large) 6.dp else 4.dp).toPx())
+        drawGrid(grid, layout, colors.grid)
         val upcoming = footwork.marks.firstOrNull { it.foot == state.upcoming.foot && state.upcoming.count in it.counts }
         for (mark in footwork.marks) {
             // Bajo un pie ya puesto, el contorno punteado solo ensuciaría su borde.
@@ -170,20 +179,25 @@ private class FloorLayout(
     }
 
     companion object {
-        fun fit(footwork: Footwork, area: Rect, measurer: TextMeasurer, style: TextStyle, gap: Float): FloorLayout {
+        fun fit(footwork: Footwork, grid: FloorGrid, area: Rect, measurer: TextMeasurer, style: TextStyle, gap: Float): FloorLayout {
             val bounds = footwork.bounds
             val labelSizes = footwork.marks.associateWith { measurer.measure(countsText(it.counts, null, Color.Unspecified, Color.Unspecified), style).size }
             val labelWidth = (labelSizes.values.maxOfOrNull { it.width } ?: 0).toFloat()
             val labelHeight = (labelSizes.values.maxOfOrNull { it.height } ?: 0).toFloat()
-            val spanX = bounds.width + 2 * FOOT_HALF_WIDTH
-            val spanY = bounds.height + 2 * FOOT_HALF_LENGTH
+            // Todo el piso a la vista: los pies y la cuadrícula.
+            val minX = minOf(bounds.minX - FOOT_HALF_WIDTH, grid.minX)
+            val maxX = maxOf(bounds.maxX + FOOT_HALF_WIDTH, grid.maxX)
+            val minY = minOf(bounds.minY - FOOT_HALF_LENGTH, grid.minY)
+            val maxY = maxOf(bounds.maxY + FOOT_HALF_LENGTH, grid.maxY)
+            val spanX = maxX - minX
+            val spanY = maxY - minY
             // Los números van sobre todo a los costados: a lo alto solo se deja medio número por lado.
             val roomX = area.width - 2 * (labelWidth + gap)
             val roomY = area.height - labelHeight
             // Tope: una huella no ocupa más de la mitad del alto, aunque el paso sea corto.
             val scale = minOf(roomX / spanX, roomY / spanY, area.height * 0.5f / (2 * FOOT_HALF_LENGTH)).coerceAtLeast(0.1f)
-            val centerX = area.center.x - (bounds.minX + bounds.maxX) / 2 * scale
-            val centerY = area.center.y + (bounds.minY + bounds.maxY) / 2 * scale
+            val centerX = area.center.x - (minX + maxX) / 2 * scale
+            val centerY = area.center.y + (minY + maxY) / 2 * scale
             val draft = FloorLayout(centerX, centerY, scale, emptyMap())
             return FloorLayout(centerX, centerY, scale, placeLabels(footwork.marks, draft, labelSizes, area, gap))
         }
@@ -237,6 +251,17 @@ private fun countsText(counts: List<Int>, emphasized: Int?, strong: Color, dim: 
         if (index > 0) withStyle(SpanStyle(color = dim)) { append("·") }
         val color = if (emphasized == null || count == emphasized) strong else dim
         withStyle(SpanStyle(color = color)) { append(count.toString()) }
+    }
+}
+
+/** La cuadrícula del piso: líneas finas, todas iguales, debajo de todo lo demás. */
+private fun DrawScope.drawGrid(grid: FloorGrid, layout: FloorLayout, color: Color) {
+    val stroke = 1.dp.toPx()
+    for (x in grid.xLines) {
+        drawLine(color, layout.toScreen(FloorPoint(x, grid.minY)), layout.toScreen(FloorPoint(x, grid.maxY)), strokeWidth = stroke)
+    }
+    for (y in grid.yLines) {
+        drawLine(color, layout.toScreen(FloorPoint(grid.minX, y)), layout.toScreen(FloorPoint(grid.maxX, y)), strokeWidth = stroke)
     }
 }
 
@@ -326,7 +351,7 @@ private fun solePath(foot: Foot, at: FloorPoint, layout: FloorLayout): Path {
 
 private fun Path.cubic(c1: Offset, c2: Offset, end: Offset) = cubicTo(c1.x, c1.y, c2.x, c2.y, end.x, end.y)
 
-private const val FOOT_HALF_LENGTH = 13f
-private const val FOOT_HALF_WIDTH = 5f
+private const val FOOT_HALF_LENGTH = FloorGrid.FOOT_HALF_LENGTH_CM
+private const val FOOT_HALF_WIDTH = FloorGrid.FOOT_HALF_WIDTH_CM
 private const val MARK_ALPHA = 0.45f
 private const val COVERED_CM = 0.5f

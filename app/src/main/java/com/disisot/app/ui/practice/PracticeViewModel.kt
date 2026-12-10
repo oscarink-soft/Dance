@@ -14,6 +14,7 @@ import com.disisot.app.camera.CameraListener
 import com.disisot.app.data.lesson.LessonRepository
 import com.disisot.app.data.settings.SoundPreferences
 import com.disisot.app.domain.floor.Footwork
+import com.disisot.app.domain.floor.FloorPerspective
 import com.disisot.app.domain.floor.footworkBeat
 import com.disisot.app.domain.model.Lesson
 import com.disisot.app.domain.model.LocalizedText
@@ -21,6 +22,7 @@ import com.disisot.app.domain.practice.DetectedPose
 import com.disisot.app.domain.practice.FramingCheck
 import com.disisot.app.domain.practice.FramingStatus
 import com.disisot.app.domain.practice.GhostAligner
+import com.disisot.app.domain.practice.GhostPlacement
 import com.disisot.app.domain.practice.InferenceDelegate
 import com.disisot.app.domain.practice.InstructorReference
 import com.disisot.app.domain.practice.LowLightCheck
@@ -85,6 +87,8 @@ data class PracticeUiState(
     val videoVisible: Boolean = true,
     /** Pasos vistos desde arriba; null si la lección no los trae. */
     val footwork: Footwork? = null,
+    /** La cuadrícula del piso y dónde cae en el video del instructor; null sin [footwork]. */
+    val floor: FloorPerspective? = null,
     val floorVisible: Boolean = true,
     val session: SessionView = SessionView(),
     /** La cámara entrega pocos cuadros por falta de luz. */
@@ -131,6 +135,10 @@ class PracticeViewModel(
     /** Silueta del instructor colocada sobre el usuario, en coordenadas de la imagen de la cámara. */
     private val _ghost = MutableStateFlow<DetectedPose?>(null)
     val ghost: StateFlow<DetectedPose?> = _ghost.asStateFlow()
+
+    /** Cómo está puesta la silueta: la cuadrícula del piso se dibuja con la misma escala y posición. */
+    private val _ghostPlacement = MutableStateFlow<GhostPlacement?>(null)
+    val ghostPlacement: StateFlow<GhostPlacement?> = _ghostPlacement.asStateFlow()
 
     /** Color de cada segmento del esqueleto según su parecido con el instructor; null si no se baila. */
     private val _feedback = MutableStateFlow<SegmentMatches?>(null)
@@ -202,6 +210,7 @@ class PracticeViewModel(
             aligner = GhostAligner(InstructorReference.from(loaded))
             comparer = PoseComparer.forLesson(loaded)
             session = PracticeSession.forLesson(loaded)
+            val footwork = loaded.floor?.let(::Footwork)
             _state.update {
                 it.copy(
                     lessonTitle = loaded.summary.title,
@@ -212,7 +221,8 @@ class PracticeViewModel(
                         aspectRatio = loaded.video.aspectRatio,
                         sourceMirrored = loaded.video.mirrored,
                     ),
-                    footwork = loaded.floor?.let(::Footwork),
+                    footwork = footwork,
+                    floor = footwork?.let { FloorPerspective.of(loaded, it) },
                 )
             }
             advance()
@@ -418,7 +428,9 @@ class PracticeViewModel(
         val height = imageHeight
         if (width <= 0 || height <= 0) return
         val frame = lesson.frameAt(lessonTimeMs)
-        _ghost.value = synchronized(aligner) { aligner.place(frame, width, height, now) }
+        val placement = synchronized(aligner) { aligner.placement(width, height, now) }
+        _ghostPlacement.value = placement
+        _ghost.value = placement.place(frame, now)
     }
 
     // --- Interfaz ---

@@ -11,13 +11,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import com.disisot.app.domain.floor.FloorPerspective
 import com.disisot.app.domain.model.Bone
 import com.disisot.app.domain.model.PoseLandmark
 import com.disisot.app.domain.model.Skeleton
 import com.disisot.app.domain.practice.DetectedPose
+import com.disisot.app.domain.practice.GhostPlacement
 import com.disisot.app.domain.practice.ViewportMapper
 import com.disisot.app.domain.scoring.Match
 import com.disisot.app.domain.scoring.SegmentMatches
+import com.disisot.app.ui.components.drawFloorGridFront
 import com.disisot.app.ui.theme.DanceTheme
 import kotlin.math.hypot
 
@@ -93,6 +96,36 @@ fun GhostOverlay(
         drawDetectedPose(current, color.copy(alpha = 1f), outline = null, mirrored = mirrored, widthScale = GHOST_WIDTH)
     }
 }
+
+/**
+ * La cuadrícula del piso bajo la silueta del instructor, en perspectiva y con la misma escala y
+ * posición ([placement]): los pies de la silueta pisan sus cuadros. Así se ve si el paso va hacia
+ * adelante, hacia atrás o a un lado. Líneas blancas finas con una sombra oscura, para leerlas
+ * sobre un piso claro u oscuro.
+ */
+@Composable
+fun FloorGridOverlay(
+    floor: FloorPerspective,
+    placement: () -> GhostPlacement?,
+    mirrored: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier) {
+        val current = placement() ?: return@Canvas
+        val mapper = ViewportMapper(current.imageWidth, current.imageHeight, size.width, size.height, mirrored)
+        val w = current.imageWidth.toFloat()
+        val h = current.imageHeight.toFloat()
+        val toView = { x: Float, y: Float ->
+            val p = mapper.toView(current.imageX(x) / w, current.imageY(y) / h)
+            Offset(p.x, p.y)
+        }
+        drawFloorGridFront(floor, GRID_SHADOW, 3.dp.toPx(), toView)
+        drawFloorGridFront(floor, GRID_LINE, 1.5.dp.toPx(), toView)
+    }
+}
+
+private val GRID_LINE = Color.White.copy(alpha = 0.55f)
+private val GRID_SHADOW = Color.Black.copy(alpha = 0.22f)
 
 private const val MIN_VISIBILITY = 0.5f
 

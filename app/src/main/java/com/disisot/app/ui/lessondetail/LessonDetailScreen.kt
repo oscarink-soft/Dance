@@ -1,5 +1,6 @@
 package com.disisot.app.ui.lessondetail
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -44,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.disisot.app.R
+import com.disisot.app.domain.floor.FloorPerspective
 import com.disisot.app.domain.floor.Footwork
 import com.disisot.app.domain.floor.beatsSinceFirstCount
 import com.disisot.app.domain.model.Lesson
@@ -53,6 +56,7 @@ import com.disisot.app.ui.components.CountBar
 import com.disisot.app.ui.components.FloorMap
 import com.disisot.app.ui.components.FloorMapDefaults
 import com.disisot.app.ui.components.FloorStepList
+import com.disisot.app.ui.components.drawFloorGridFront
 import com.disisot.app.ui.components.floorDescription
 import com.disisot.app.ui.components.Kicker
 import com.disisot.app.ui.components.PoseFigure
@@ -119,6 +123,7 @@ fun LessonDetailScreen(
                     val lesson = state.lesson
                     val timeMs = previewClock(lesson, animatePreview, previewTimeMs)
                     val footwork = remember(lesson) { lesson.floor?.let(::Footwork) }
+                    val floor = remember(lesson, footwork) { footwork?.let { FloorPerspective.of(lesson, it) } }
                     if (wide) {
                         Row(
                             modifier = Modifier
@@ -136,6 +141,7 @@ fun LessonDetailScreen(
                                 InstructorPreview(
                                     lesson = lesson,
                                     timeMs = timeMs,
+                                    floor = floor,
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight(),
@@ -186,6 +192,7 @@ fun LessonDetailScreen(
                             InstructorPreview(
                                 lesson = lesson,
                                 timeMs = timeMs,
+                                floor = floor,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(380.dp),
@@ -382,9 +389,12 @@ private fun Tips() {
     }
 }
 
-/** Figura del instructor animada según el tiempo, con el número de la cuenta en la esquina. */
+/**
+ * Figura del instructor animada según el tiempo, con el número de la cuenta en la esquina. Si la
+ * lección trae los pasos vistos desde arriba, se para sobre la cuadrícula del piso en perspectiva.
+ */
 @Composable
-private fun InstructorPreview(lesson: Lesson, timeMs: Long, modifier: Modifier = Modifier) {
+private fun InstructorPreview(lesson: Lesson, timeMs: Long, floor: FloorPerspective?, modifier: Modifier = Modifier) {
     val count = lesson.countAt(timeMs)
     val isStep = count in lesson.summary.stepCounts
     val countDescription = stringResource(R.string.count_current_description, count)
@@ -398,16 +408,28 @@ private fun InstructorPreview(lesson: Lesson, timeMs: Long, modifier: Modifier =
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            PoseFigure(
-                frame = lesson.frameAt(timeMs),
-                color = MaterialTheme.colorScheme.onBackground,
-                strokeWidth = 9.dp,
-                modifier = Modifier
+            val gridColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
+            Box(
+                Modifier
                     .align(Alignment.Center)
                     .padding(top = Spacing.xl)
                     .fillMaxHeight()
                     .aspectRatio(lesson.video.aspectRatio),
-            )
+            ) {
+                if (floor != null) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val sx = size.width / lesson.video.width
+                        val sy = size.height / lesson.video.height
+                        drawFloorGridFront(floor, gridColor, 1.dp.toPx()) { x, y -> Offset(x * sx, y * sy) }
+                    }
+                }
+                PoseFigure(
+                    frame = lesson.frameAt(timeMs),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    strokeWidth = 9.dp,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             Text(
                 text = count.toString(),
                 style = MaterialTheme.typography.displayLarge,
